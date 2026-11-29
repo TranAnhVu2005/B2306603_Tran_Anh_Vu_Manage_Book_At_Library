@@ -1,10 +1,20 @@
 <template>
+  <!-- =====================================================================================
+       THẺ HIỂN THỊ ĐẦU SÁCH TRONG DANH MỤC (BOOK CARD)
+       Hiển thị tóm tắt một đầu sách trên lưới danh mục Trang chủ (`HomeView.vue`):
+       - Phần trên (`bk-top`): Ảnh bìa sách (hoặc bìa thiết kế tự động nếu chưa có ảnh),
+         nhãn trạng thái tồn kho (`SoQuyen`), mã sách (`MaSach`), tên sách, tác giả, NXB, thể loại.
+       - Phần giữa (`bk-stats`): Năm xuất bản và Đơn giá (dùng làm căn cứ tính phí đền bù nếu mất).
+       - Phần dưới (`bk-action`): Nút "Đăng ký mượn sách" (phát sự kiện `borrow` lên component cha)
+         hoặc nút khóa "Tạm hết sách trong kho" khi `SoQuyen <= 0`.
+       ===================================================================================== -->
   <!-- Double-Bezel: outer shell -->
   <article class="bk-shell">
     <!-- Double-Bezel: inner core -->
     <div class="bk-core">
       <!-- ===== Top: cover + info ===== -->
       <div class="bk-top">
+        <!-- Liên kết bấm vào ảnh bìa dẫn tới trang Chi tiết sách (`/books/:MaSach`) -->
         <router-link :to="`/books/${book.MaSach}`" class="bk-cover-link" :aria-label="book.TenSach">
           <div class="bk-cover">
             <img v-if="hasValidImage && !imageFailed" :src="coverUrl" :alt="book.TenSach"
@@ -20,7 +30,7 @@
         </router-link>
 
         <div class="bk-info">
-          <!-- Trạng thái kho gọn gàng hơn -->
+          <!-- Trạng thái kho gọn gàng hơn (Xanh: > 2 cuốn, Cam: 1-2 cuốn, Đỏ: 0 cuốn) -->
           <div class="bk-header-meta">
             <span class="bk-status" :class="book.SoQuyen > 2 ? 'is-ok' : book.SoQuyen > 0 ? 'is-low' : 'is-out'">
               <i class="bk-status-dot" aria-hidden="true"></i>
@@ -57,7 +67,7 @@
         </div>
       </div>
 
-      <!-- ===== Action ===== -->
+      <!-- ===== Action (Nút kích hoạt mở BorrowModal nếu còn sách trong kho) ===== -->
       <div class="bk-action">
         <button v-if="book.SoQuyen > 0" type="button" class="bk-btn bk-btn-primary" @click="$emit('borrow', book)">
           <span>Đăng ký mượn sách</span>
@@ -80,32 +90,51 @@
 </template>
 
 <script>
+/**
+ * =========================================================================================
+ * COMPONENT THẺ SÁCH (BOOK CARD)
+ * =========================================================================================
+ * Nhận đối tượng `book` từ `HomeView.vue` cùng tên Nhà xuất bản (`publisherName`) và
+ * tên Thể loại (`genreName`) đã được ánh xạ. Khi độc giả bấm "Đăng ký mượn sách",
+ * component phát sự kiện `$emit('borrow', book)` để trang cha kiểm tra đăng nhập và mở Modal.
+ * =========================================================================================
+ */
 export default {
   name: "BookCard",
   props: {
+    /** Đối tượng dữ liệu sách theo CDM (`MaSach`, `TenSach`, `DonGia`, `SoQuyen`, `NamXuatBan`, `MaNXB`, `TacGia`, `HinhAnh`). */
     book: {
       type: Object,
       required: true,
     },
+    /** Tên Nhà xuất bản đã tra cứu từ `MaNXB`. */
     publisherName: {
       type: String,
       default: "",
     },
+    /** Tên Thể loại đã tra cứu từ `MaTheLoai`. */
     genreName: { type: String, default: "" },
   },
   emits: ["borrow"],
   data() {
     return {
+      // Cờ ghi nhận lỗi khi tải ảnh bìa để tự động chuyển sang bìa fallback
       imageFailed: false,
     };
   },
   computed: {
+    /**
+     * Chuẩn hóa đường dẫn ảnh bìa sách:
+     * - Hỗ trợ URL Cloudinary (`https://...`).
+     * - Tương thích ngược với ảnh lưu cục bộ `/uploads/...` từ Backend.
+     */
     coverUrl() {
       const path = this.book?.HinhAnh || "";
       if (/^https:\/\//i.test(path)) return path;
       if (path.startsWith("/uploads/")) return `${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}${path}`;
       return path;
     },
+    /** Kiểm tra xem đầu sách có khai báo chuỗi đường dẫn ảnh bìa hợp lệ hay không. */
     hasValidImage() {
       return (
         this.book &&
@@ -116,6 +145,11 @@ export default {
     },
   },
   methods: {
+    /**
+     * Định dạng số tiền sang chuẩn tiền tệ Việt Nam (`vi-VN`, đơn vị `₫`).
+     * @param {number|string} value - Đơn giá sách
+     * @returns {string} Chuỗi tiền tệ (ví dụ: `"125.000 ₫"`)
+     */
     formatCurrency(value) {
       if (!value) return "0 ₫";
       return Number(value).toLocaleString("vi-VN") + " ₫";

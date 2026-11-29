@@ -1,4 +1,24 @@
 <template>
+  <!-- =====================================================================================
+       TRANG HỒ SƠ CÁ NHÂN & QUẢN LÝ MƯỢN TRẢ ĐỘC GIẢ (PROFILE VIEW - FRONTEND_USER)
+       Trang nghiệp vụ cá nhân quan trọng nhất của Độc giả (`USER`) tại đường dẫn `/profile`:
+       1. CỘT TRÁI (Reader Card):
+          - Ảnh đại diện (`AnhDaiDien` hoặc chữ cái viết tắt), Họ tên, Mã thẻ (`MaDocGia`).
+          - Huy hiệu Trạng thái thẻ (`HoatDong`, `Khoa` khẩn cấp, hoặc `DanhSachDen` do 3 lần vi phạm).
+          - Thanh tiến trình Số lần vi phạm (`SoLanViPham / 3`) cùng thông tin SĐT, Giới tính, Địa chỉ.
+          - Nút mở Modal "Chỉnh sửa hồ sơ" (cập nhật thông tin cá nhân & tải ảnh đại diện mới).
+       2. CỘT PHẢI (Borrow History Panel):
+          - Chia làm 3 Tab rõ ràng:
+            + `Đang mượn` (`DangMuon`): Cho phép "Gia hạn 7 ngày" (tối đa 1 lần trước hạn) hoặc "Báo mất & Đền bù".
+            + `Chờ xử lý` (`ChoDuyet`, `ChoNhan`): Cho phép "Hủy yêu cầu" trước khi nhận sách.
+            + `Lịch sử` (`DaTra`, `MatSach`, `TuChoi`, `DaHuy`, `QuaHanNhan`): Theo dõi trạng thái duyệt đền bù.
+       3. HỆ THỐNG 4 MODAL NGHIỆP VỤ:
+          - Modal xác nhận Hủy yêu cầu mượn đang chờ (`showCancelBorrowModal`).
+          - Modal xác nhận Gia hạn thêm 7 ngày (`showRenewBorrowModal`).
+          - Modal Báo mất sách & Đền bù (`showLossPayosModal`): Hỗ trợ chọn giữa Chuyển khoản PayOS (VietQR
+            tự động kèm cơ chế polling 5 giây) và Trả tiền mặt trực tiếp tại quầy (`TrucTiep`).
+          - Modal Chỉnh sửa hồ sơ & Upload Avatar kiểm tra Magic Bytes (`showEditProfileModal`).
+       ===================================================================================== -->
   <div class="vg-page">
     <div>
       <!-- ===== PAGE HEADER ===== -->
@@ -843,6 +863,33 @@
 </template>
 
 <script>
+/**
+ * =========================================================================================
+ * VIEW HỒ SƠ ĐỘC GIẢ & LỊCH SỬ MƯỢN SÁCH (PROFILE VIEW - FRONTEND_USER)
+ * =========================================================================================
+ * Quản lý toàn diện các chức năng cá nhân của Độc giả (`USER`):
+ *
+ * 1. Đồng bộ hồ sơ & danh sách phiếu mượn (`fetchData`):
+ *    - Gọi `authService.fetchMe()` để lấy thông tin độc giả mới nhất từ JWT.
+ *    - Gọi song song `theoDoiService.getAll()`, `sachService.getAll()` và `payosService.getTransactions()`.
+ *
+ * 2. Cập nhật hồ sơ & Tải ảnh đại diện an toàn (`onAvatarChange`, `saveProfile`):
+ *    - Dùng `prepareImageUpload(file)` kiểm tra chữ ký Magic Bytes (JPEG/PNG/WebP <= 5MB) và tạo
+ *      ảnh preview trên Canvas trước khi đóng gói vào `FormData` gửi lên `PUT /api/docgia/:id`.
+ *    - Sau khi lưu thành công, gọi `authService.setUser(result.data)` để đồng bộ ngay với `AppHeader`.
+ *
+ * 3. Quản lý vòng đời phiếu mượn:
+ *    - Hủy phiếu đang `ChoDuyet` hoặc `ChoNhan` (`confirmCancelBorrow` -> `PUT /api/theodoimuonsach/:id/huy`).
+ *    - Gia hạn thêm 7 ngày cho phiếu `DangMuon` chưa quá hạn và `SoLanGiaHan < 1` (`confirmRenewBorrow`).
+ *    - So sánh quá hạn chính xác theo múi giờ Việt Nam bằng `todayKey() > dateKey(item.NgayHenTra)`.
+ *
+ * 4. Báo mất sách & Thanh toán đền bù (`openLossPayosModal`, `createPayosCompensation`):
+ *    - Cho phép chọn giữa 2 phương thức: `"PayOS"` (quét mã VietQR trực tuyến) hoặc `"TrucTiep"` (đóng tại quầy).
+ *    - Cơ chế Polling tự động (`startPayosPolling`): Cứ mỗi 5 giây gọi `payosService.getByBorrowId(borrowId)`
+ *      để kiểm tra xem cổng PayOS đã chuyển sang `"PAID"` hay chưa; khi đã thanh toán sẽ tự động dừng
+ *      polling và thông báo cho độc giả.
+ * =========================================================================================
+ */
 import ToastNotification from "../components/ToastNotification.vue";
 import authService from "../services/auth.service";
 import { addCalendarDays, dateKey, formatDateOnly, todayKey } from "../utils/date.util";
@@ -857,19 +904,29 @@ export default {
   components: { ToastNotification },
   data() {
     return {
+      // Hồ sơ độc giả từ phiên đăng nhập hiện tại
       currentUser: null,
+      // Hồ sơ độc giả chi tiết đã đồng bộ mới nhất từ Server
       readerInfo: null,
+      // Danh sách toàn bộ phiếu mượn của độc giả
       borrows: [],
+      // Danh mục sách để tra cứu tên sách và đơn giá đền bù từ MaSach
       books: [],
+      // Danh sách các giao dịch đền bù mất sách (PayOS / Trực tiếp) gắn với từng phiếu mượn
       compensations: [],
+      // Cờ hiển thị trạng thái đang tải dữ liệu trang hồ sơ
       loading: false,
+      // Tab đang mở trong bảng hoạt động thư viện: "active" | "pending" | "history"
       activeTab: "active",
+      // Trạng thái & mục tiêu của Modal hủy yêu cầu mượn đang chờ
       showCancelBorrowModal: false,
       cancelTarget: null,
       cancellingBorrow: false,
+      // Trạng thái & mục tiêu của Modal gia hạn phiếu mượn thêm 7 ngày
       showRenewBorrowModal: false,
       renewTarget: null,
       renewingBorrow: false,
+      // Trạng thái & dữ liệu của Modal Báo mất sách & Đền bù (PayOS / Trực tiếp)
       showLossPayosModal: false,
       lossTarget: null,
       compensationMethod: "PayOS",
@@ -878,7 +935,9 @@ export default {
       forceNewPayos: false,
       creatingPayos: false,
       confirmingPayos: false,
+      // Bộ đếm setInterval 5 giây để tự động kiểm tra trạng thái thanh toán VietQR PayOS
       payosPollTimer: null,
+      // Trạng thái & dữ liệu của Modal Chỉnh sửa hồ sơ độc giả
       showEditProfileModal: false,
       savingProfile: false,
       selectedAvatarFile: null,
@@ -887,6 +946,7 @@ export default {
       avatarLoadError: false,
       avatarSelectionVersion: 0,
       previousBodyOverflow: "",
+      // Dữ liệu biểu mẫu cập nhật hồ sơ (chỉ gồm các trường được phép sửa theo quy chuẩn mục 5 AGENTS.md)
       profileForm: {
         HoLot: "",
         Ten: "",
@@ -899,9 +959,11 @@ export default {
     };
   },
   computed: {
+    /** Ghép họ lót và tên để hiển thị trên thẻ độc giả. */
     displayName() {
       return authService.getDisplayName(this.readerInfo || this.currentUser);
     },
+    /** Tạo 2 chữ cái viết tắt (ví dụ: `"TV"`) để làm avatar mặc định khi độc giả chưa tải ảnh đại diện. */
     userInitials() {
       if (!this.currentUser) return "DG";
       const name = this.displayName || this.currentUser.MaDocGia || "";
@@ -909,6 +971,7 @@ export default {
       if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
       return name.slice(0, 2).toUpperCase();
     },
+    /** Chuẩn hóa đường dẫn ảnh đại diện của độc giả (hỗ trợ URL Cloudinary `https://` hoặc `/uploads/`). */
     profileAvatarUrl() {
       if (this.avatarLoadError) return "";
       const path = this.readerInfo?.AnhDaiDien || this.currentUser?.AnhDaiDien;
@@ -917,23 +980,30 @@ export default {
       if (/^[a-z][a-z0-9+.-]*:/i.test(path) || path.startsWith("//")) return "";
       return `${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}${path}`;
     },
+    /** Chuyển mã giới tính (`1`, `0`, `2`) sang chuỗi hiển thị (`"Nam"`, `"Nữ"`, `"Khác"`). */
     genderText() {
       const phai = this.readerInfo?.Phai ?? this.currentUser?.Phai;
       if (phai === 1 || phai === "Nam") return "Nam";
       if (phai === 0 || phai === "Nữ") return "Nữ";
       return "Khác";
     },
+    /** Lấy số lần vi phạm hiện tại của độc giả (đạt 3 lần sẽ bị chuyển vào `DanhSachDen`). */
     viPhamCount() {
       return this.readerInfo?.SoLanViPham || this.currentUser?.SoLanViPham || 0;
     },
+    /** Danh sách các phiếu đang mượn (`DangMuon`). */
     activeBorrows() { return this.borrows.filter(b => b.TrangThai === "DangMuon"); },
+    /** Danh sách các phiếu đang chờ thủ thư duyệt (`ChoDuyet`) hoặc đã duyệt chờ độc giả đến nhận (`ChoNhan`). */
     pendingBorrows() { return this.borrows.filter(b => ["ChoDuyet", "ChoNhan"].includes(b.TrangThai)); },
+    /** Danh sách các phiếu đã kết thúc vòng đời (`DaTra`, `MatSach`, `TuChoi`, `DaHuy`, `QuaHanNhan`). */
     historyBorrows() { return this.borrows.filter(b => ["DaTra", "MatSach", "TuChoi", "DaHuy", "QuaHanNhan"].includes(b.TrangThai)); },
+    /** Trả về danh sách phiếu mượn tương ứng với tab mà người dùng đang chọn. */
     currentTabList() {
       if (this.activeTab === "active") return this.activeBorrows;
       if (this.activeTab === "pending") return this.pendingBorrows;
       return this.historyBorrows;
     },
+    /** Ghi chú hướng dẫn về số điện thoại trong Modal chỉnh sửa hồ sơ (hỗ trợ cả tài khoản đăng nhập bằng Google). */
     profileEditorNote() {
       return this.readerInfo?.DienThoai
         ? "Nếu đổi số điện thoại, số mới sẽ được dùng để đăng nhập. Vai trò và trạng thái thẻ không thể chỉnh sửa tại đây."
@@ -941,6 +1011,7 @@ export default {
     }
   },
   watch: {
+    /** Khóa cuộn trang nền và gắn phím tắt Escape khi mở Modal Chỉnh sửa hồ sơ. */
     showEditProfileModal(isOpen) {
       if (isOpen) {
         this.previousBodyOverflow = document.body.style.overflow;
@@ -951,6 +1022,7 @@ export default {
         document.removeEventListener("keydown", this.handleProfileEditorKeydown);
       }
     },
+    /** Khóa cuộn trang nền và gắn phím tắt Escape khi mở Modal Hủy yêu cầu mượn. */
     showCancelBorrowModal(isOpen) {
       if (isOpen) {
         this.previousBodyOverflow = document.body.style.overflow;
@@ -961,6 +1033,7 @@ export default {
         document.removeEventListener("keydown", this.handleCancelBorrowKeydown);
       }
     },
+    /** Khóa cuộn trang nền và gắn phím tắt Escape khi mở Modal Gia hạn mượn sách. */
     showRenewBorrowModal(isOpen) {
       if (isOpen) {
         this.previousBodyOverflow = document.body.style.overflow;
@@ -971,6 +1044,7 @@ export default {
         document.removeEventListener("keydown", this.handleRenewBorrowKeydown);
       }
     },
+    /** Khóa cuộn trang nền khi mở Modal Báo mất & PayOS; tự động dừng polling khi đóng Modal. */
     showLossPayosModal(isOpen) {
       if (isOpen) {
         this.previousBodyOverflow = document.body.style.overflow;
@@ -983,14 +1057,17 @@ export default {
       }
     },
   },
+  /** Khi khởi tạo View: lấy user từ `localStorage` và gọi `fetchData()` tải hồ sơ + lịch sử mượn. */
   created() {
     this.currentUser = authService.getUser();
     if (this.currentUser) this.fetchData();
   },
+  /** Sau khi mount: kích hoạt hiệu ứng scroll reveal và kiểm tra query callback trả về từ cổng PayOS. */
   mounted() {
     this.initReveal();
     this.handlePayosReturnQuery();
   },
+  /** Dọn dẹp toàn bộ observer, timer polling PayOS và khôi phục cuộn body khi rời trang. */
   beforeUnmount() {
     if (this.revealObserver) this.revealObserver.disconnect();
     this.stopPayosPolling();
@@ -1013,6 +1090,7 @@ export default {
     }
   },
   methods: {
+    /** Khởi tạo IntersectionObserver cho hiệu ứng xuất hiện mượt mà của các thẻ giao diện. */
     initReveal() {
       if (this.revealObserver) this.revealObserver.disconnect();
       this.revealObserver = new IntersectionObserver(
@@ -1021,6 +1099,12 @@ export default {
       );
       this.$el.querySelectorAll("[data-reveal]").forEach(el => this.revealObserver.observe(el));
     },
+    /**
+     * Đồng bộ hồ sơ độc giả từ `/api/auth/me` và tải song song:
+     * 1. Danh sách phiếu mượn của độc giả (`theoDoiService.getAll`).
+     * 2. Danh mục sách (`sachService.getAll`).
+     * 3. Các giao dịch bồi thường mới nhất theo từng phiếu mượn (`payosService.getTransactions`).
+     */
     async fetchData() {
       this.loading = true;
       this.avatarLoadError = false;
@@ -1045,15 +1129,21 @@ export default {
         this.$nextTick(() => this.initReveal());
       }
     },
+    /** Tìm bản ghi giao dịch bồi thường mới nhất gắn với một mã phiếu mượn (`borrowId`). */
     compensationFor(borrowId) {
       return this.compensations.find((tx) => tx.MaPhieuMuon === String(borrowId)) || null;
     },
+    /** Tính số tiền bồi thường (100% đơn giá sách hoặc `GiaTriBoiThuong` đã chốt trên phiếu). */
     bookCompensationAmount(borrowItem) {
       if (!borrowItem) return 0;
       if (Number(borrowItem.GiaTriBoiThuong || 0) > 0) return Number(borrowItem.GiaTriBoiThuong);
       const book = this.books.find((b) => b.MaSach === borrowItem.MaSach);
       return Number(book?.DonGia || 0);
     },
+    /**
+     * Xử lý URL callback khi độc giả thanh toán trên cổng PayOS xong và được redirect về `/profile?payos=paid&orderCode=...`:
+     * Gọi `payosService.syncOrder(orderCode)` để đối soát ngay với máy chủ PayOS và làm mới lịch sử.
+     */
     async handlePayosReturnQuery() {
       const payosState = this.$route?.query?.payos;
       const orderCode = this.$route?.query?.orderCode;
@@ -1079,6 +1169,11 @@ export default {
 
       this.$router.replace({ path: "/profile" }).catch(() => {});
     },
+    /**
+     * Mở Modal Báo mất sách & Đền bù cho phiếu mượn `item`.
+     * Nếu phiếu đã ở trạng thái `MatSach` và có giao dịch PayOS đang chờ chuyển khoản,
+     * tự động tải chi tiết mã VietQR và kích hoạt cơ chế polling 5 giây (`startPayosPolling`).
+     */
     async openLossPayosModal(item, forceNew = false) {
       if (!item) return;
       this.lossTarget = item;
@@ -1109,6 +1204,7 @@ export default {
         }
       }
     },
+    /** Chọn phương thức đền bù (`"PayOS"` hoặc `"TrucTiep"`) và điền sẵn mẫu lý do báo mất phù hợp. */
     selectCompensationMethod(method) {
       this.compensationMethod = method === "TrucTiep" ? "TrucTiep" : "PayOS";
       if (
@@ -1122,11 +1218,13 @@ export default {
             : "Làm mất sách cá nhân, xin chuyển khoản đền bù trực tuyến qua PayOS";
       }
     },
+    /** Cho phép độc giả chuyển đổi qua lại giữa Đền bù PayOS và Trả trực tiếp tại quầy khi chưa được duyệt. */
     switchCompensationMethod(targetMethod) {
       this.stopPayosPolling();
       this.forceNewPayos = true;
       this.selectCompensationMethod(targetMethod);
     },
+    /** Đóng Modal Báo mất & PayOS và dừng timer polling. */
     closeLossPayosModal() {
       if (this.creatingPayos || this.confirmingPayos) return;
       this.stopPayosPolling();
@@ -1135,9 +1233,11 @@ export default {
       this.activePayosTx = null;
       this.forceNewPayos = false;
     },
+    /** Đóng Modal Báo mất khi nhấn phím Escape. */
     handleLossPayosKeydown(event) {
       if (event.key === "Escape") this.closeLossPayosModal();
     },
+    /** Cập nhật hoặc thêm mới bản ghi giao dịch bồi thường `tx` vào mảng `compensations` tại chỗ. */
     upsertCompensation(tx) {
       if (!tx || !tx.MaPhieuMuon) return;
       const idx = this.compensations.findIndex((item) => item.MaPhieuMuon === tx.MaPhieuMuon);
@@ -1147,6 +1247,11 @@ export default {
         this.compensations.unshift(tx);
       }
     },
+    /**
+     * Khởi chạy cơ chế Polling định kỳ mỗi 5 giây khi độc giả đang mở mã VietQR PayOS:
+     * Tự động kiểm tra trạng thái đơn hàng từ Backend; ngay khi `TrangThaiPayOS === "PAID"`,
+     * dừng polling và cập nhật giao diện sang trạng thái chờ Quản trị viên duyệt.
+     */
     startPayosPolling(borrowId) {
       this.stopPayosPolling();
       this.payosPollTimer = setInterval(async () => {
@@ -1170,12 +1275,17 @@ export default {
         }
       }, 5000);
     },
+    /** Hủy bộ đếm `setInterval` polling PayOS. */
     stopPayosPolling() {
       if (this.payosPollTimer) {
         clearInterval(this.payosPollTimer);
         this.payosPollTimer = null;
       }
     },
+    /**
+     * Gửi yêu cầu xác nhận báo mất sách và khởi tạo giao dịch đền bù (`payosService.createPayment`):
+     * Hỗ trợ cả tạo mã VietQR PayOS lẫn đăng ký trả tiền mặt trực tiếp tại quầy (`phuongThuc`).
+     */
     async createPayosCompensation() {
       if (!this.lossTarget || this.creatingPayos) return;
       const reason = this.lossReason.trim();
@@ -1217,6 +1327,10 @@ export default {
         this.creatingPayos = false;
       }
     },
+    /**
+     * Xử lý khi độc giả bấm nút "Tôi đã chuyển khoản — Gửi chờ duyệt":
+     * Gọi `payosService.confirmTransfer` để chuyển trạng thái giao dịch sang `ChoDuyet`.
+     */
     async confirmPayosTransfer() {
       if (!this.lossTarget || this.confirmingPayos) return;
       this.confirmingPayos = true;
@@ -1241,9 +1355,11 @@ export default {
         this.confirmingPayos = false;
       }
     },
+    /** Đánh dấu lỗi tải ảnh đại diện trên thẻ độc giả để hiển thị chữ cái viết tắt `userInitials`. */
     onAvatarError() {
       this.avatarLoadError = true;
     },
+    /** Xử lý khi ảnh xem trước trong Modal chỉnh sửa hồ sơ bị lỗi giải mã. */
     onEditorAvatarError() {
       if (this.avatarPreview) {
         this.selectedAvatarFile = null;
@@ -1256,9 +1372,14 @@ export default {
         this.avatarLoadError = true;
       }
     },
+    /** Xóa URL ảnh xem trước tạm thời khỏi state. */
     releaseAvatarPreview() {
       this.avatarPreview = null;
     },
+    /**
+     * Xử lý khi độc giả chọn tệp ảnh đại diện mới từ máy tính:
+     * Gọi `prepareImageUpload(file)` để kiểm tra Magic Bytes, giới hạn 5MB và sinh ảnh preview 256px.
+     */
     async onAvatarChange(event) {
       const file = event.target.files[0];
       const version = ++this.avatarSelectionVersion;
@@ -1281,6 +1402,7 @@ export default {
         this.$refs.toast?.show(error.message || "Không thể đọc tệp ảnh đã chọn.", "error");
       }
     },
+    /** Mở Modal Chỉnh sửa hồ sơ và nạp dữ liệu hiện tại của độc giả vào `profileForm`. */
     openProfileEditor() {
       const profile = this.readerInfo;
       if (!profile?._id) {
@@ -1302,6 +1424,7 @@ export default {
       };
       this.showEditProfileModal = true;
     },
+    /** Đóng Modal Chỉnh sửa hồ sơ và giải phóng bộ nhớ ảnh preview. */
     closeProfileEditor() {
       if (!this.savingProfile) {
         this.showEditProfileModal = false;
@@ -1309,19 +1432,23 @@ export default {
         this.releaseAvatarPreview();
       }
     },
+    /** Mở Modal xác nhận hủy phiếu mượn đang ở trạng thái `ChoDuyet` hoặc `ChoNhan`. */
     openCancelBorrowModal(item) {
       if (!["ChoDuyet", "ChoNhan"].includes(item?.TrangThai)) return;
       this.cancelTarget = item;
       this.showCancelBorrowModal = true;
     },
+    /** Đóng Modal xác nhận hủy phiếu mượn. */
     closeCancelBorrowModal() {
       if (this.cancellingBorrow) return;
       this.showCancelBorrowModal = false;
       this.cancelTarget = null;
     },
+    /** Đóng Modal hủy phiếu mượn khi nhấn phím Escape. */
     handleCancelBorrowKeydown(event) {
       if (event.key === "Escape") this.closeCancelBorrowModal();
     },
+    /** Gọi API `PUT /api/theodoimuonsach/:id/huy` để hủy yêu cầu mượn đang chờ và chuyển sang tab Lịch sử. */
     async confirmCancelBorrow() {
       if (!this.cancelTarget || this.cancellingBorrow) return;
       const borrowId = this.cancelTarget._id;
@@ -1339,26 +1466,35 @@ export default {
         this.cancellingBorrow = false;
       }
     },
+    /**
+     * Kiểm tra một phiếu mượn có đủ điều kiện gia hạn thêm 7 ngày hay không:
+     * Phải đang ở trạng thái `DangMuon`, chưa từng gia hạn (`SoLanGiaHan < 1`) và chưa đến/quá hạn trả.
+     */
     canRenew(item) {
       if (item?.TrangThai !== "DangMuon" || Number(item.SoLanGiaHan || 0) >= 1 || !item.NgayHenTra) return false;
       return dateKey(item.NgayHenTra) > todayKey();
     },
+    /** Mở Modal xác nhận gia hạn thêm 7 ngày cho phiếu mượn `item`. */
     openRenewBorrowModal(item) {
       if (!this.canRenew(item)) return;
       this.renewTarget = item;
       this.showRenewBorrowModal = true;
     },
+    /** Đóng Modal xác nhận gia hạn phiếu mượn. */
     closeRenewBorrowModal() {
       if (this.renewingBorrow) return;
       this.showRenewBorrowModal = false;
       this.renewTarget = null;
     },
+    /** Đóng Modal gia hạn khi nhấn phím Escape. */
     handleRenewBorrowKeydown(event) {
       if (event.key === "Escape") this.closeRenewBorrowModal();
     },
+    /** Tính trước ngày hẹn trả mới (`NgayHenTra + 7 ngày`) để hiển thị trong Modal xác nhận gia hạn. */
     renewalDuePreview() {
       return addCalendarDays(this.renewTarget?.NgayHenTra, 7);
     },
+    /** Gọi API `PUT /api/theodoimuonsach/:id/gia-han` để gia hạn thêm 7 ngày cho phiếu đang mượn. */
     async confirmRenewBorrow() {
       if (!this.renewTarget || this.renewingBorrow) return;
       const borrowId = this.renewTarget._id;
@@ -1375,9 +1511,15 @@ export default {
         this.renewingBorrow = false;
       }
     },
+    /** Đóng Modal chỉnh sửa hồ sơ khi nhấn phím Escape. */
     handleProfileEditorKeydown(event) {
       if (event.key === "Escape") this.closeProfileEditor();
     },
+    /**
+     * Lưu thay đổi hồ sơ cá nhân của độc giả (`docGiaService.update`):
+     * Đóng gói các trường được phép chỉnh sửa (`HoLot`, `Ten`, `NgaySinh`, `Phai`, `DiaChi`, `DienThoai`)
+     * và tệp `AnhDaiDien` (nếu có) vào `FormData`, sau đó đồng bộ kết quả trả về vào `authService.setUser()`.
+     */
     async saveProfile() {
       this.savingProfile = true;
       try {
@@ -1414,11 +1556,13 @@ export default {
         this.savingProfile = false;
       }
     },
+    /** Kiểm tra phiếu đang mượn có bị quá hạn trả theo ngày hiện tại ở múi giờ Việt Nam hay không. */
     isOverdue(item) {
       if (item.TrangThai !== "DangMuon" || !item.NgayHenTra) return false;
       return todayKey() > dateKey(item.NgayHenTra);
     },
     formatDateOnly,
+    /** Tra cứu tên sách (`TenSach`) từ mã sách (`MaSach`) trong mảng `books`. */
     bookName(maSach) {
       return this.books.find((book) => book.MaSach === maSach)?.TenSach || maSach;
     },

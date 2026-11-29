@@ -1,6 +1,24 @@
+<!--
+  =========================================================================================
+  MÀN HÌNH QUẢN TRỊ NGƯỜI DÙNG & XÉT GỠ DANH SÁCH ĐEN (ADMIN USERS VIEW - CHỈ ADMIN)
+  =========================================================================================
+  Vai trò:
+  - Trung tâm quản trị toàn bộ tài khoản Độc giả (`docgia`) và Nhân viên (`nhanvien`) cho `ADMIN`.
+  - Thực thi nghiêm ngặt quy tắc phân tách giữa 2 trạng thái chế tài thẻ độc giả:
+    1. Khóa khẩn cấp (`Khoa`): Thao tác `lockUser` / `unblockUser`. Khi mở khóa khẩn cấp, hệ thống
+       TUYỆT ĐỐI KHÔNG reset `SoLanViPham`; nếu độc giả đã có >= 3 lần vi phạm thì trạng thái sau mở
+       khóa vẫn giữ là `DanhSachDen`.
+    2. Danh sách đen (`DanhSachDen`): Chế tài tự động khi độc giả vi phạm đủ 3 lần (trả sách quá hạn
+       hoặc làm mất sách). Chỉ `ADMIN` mới có quyền thực hiện thao tác xét duyệt riêng (`reinstateUser`)
+       để gỡ khỏi `DanhSachDen`, đặt lại `SoLanViPham = 0` cho chu kỳ mới và ghi Nhật ký kiểm toán.
+  - Quản lý trạng thái tài khoản Thủ thư (`STAFF`): Khóa/mở khóa tài khoản nhân viên bắt buộc nhập
+    lý do kiểm toán thông qua Modal (`staffStatusDialog`).
+  - Hỗ trợ xóa mềm (`deleteUser` -> `deleted = true`) và khôi phục tài khoản đã xóa mềm (`restoreAccount`).
+  =========================================================================================
+-->
 <template>
   <div class="vg-page admin-users-page">
-    <!-- Header -->
+    <!-- Header (Tiêu đề trang và nút Làm mới dữ liệu) -->
     <div class="vg-page-header d-flex justify-content-between align-items-center flex-wrap gap-3">
       <div>
         <h1 class="admin-page-title">
@@ -16,7 +34,7 @@
       </button>
     </div>
 
-    <!-- Quick Filter -->
+    <!-- Quick Filter (Thanh tìm kiếm và các nút lọc nhanh: Tất cả, Danh sách đen, Đang khóa, Đã xóa mềm) -->
     <div class="vg-shell">
       <div class="vg-core p-3 p-md-4">
         <div class="admin-filter-panel">
@@ -66,7 +84,7 @@
       </div>
     </div>
 
-    <!-- Users Table -->
+    <!-- Users Table (Bảng danh sách tài khoản hợp nhất giữa Độc giả và Nhân viên) -->
     <div class="vg-shell">
       <div class="vg-core p-3 p-md-4">
         <div v-if="loading" class="text-center py-5">
@@ -221,6 +239,7 @@
       </div>
     </div>
 
+    <!-- Modal nhập lý do Khóa / Mở khóa tài khoản Thủ thư (STAFF) -->
     <Teleport to="body">
       <Transition name="staff-status-dialog">
         <div v-if="staffStatusDialog.open" class="staff-status-overlay" @click.self="closeStaffStatusDialog">
@@ -305,6 +324,7 @@ export default {
       loading: false,
       search: "",
       filterRole: "all",
+      // Trạng thái điều khiển Modal khóa/mở khóa tài khoản nhân viên
       staffStatusDialog: {
         open: false,
         lock: true,
@@ -318,22 +338,27 @@ export default {
     };
   },
   computed: {
+    /** Đếm tổng số độc giả đang nằm trong Danh sách đen (`DanhSachDen`) */
     danhSachDenCount() {
       return this.users.filter(u => u.TrangThaiThe === "DanhSachDen").length;
     },
+    /** Đếm tổng số tài khoản Độc giả và Nhân viên đang bị khóa khẩn cấp (`Khoa`) */
     lockedCount() {
       return this.users.filter(u => u.TrangThaiThe === "Khoa").length +
         this.staff.filter(person => person.TrangThaiThe === "Khoa").length;
     },
+    /** Đếm tổng số tài khoản đã bị xóa mềm (`deleted = true`) */
     deletedCount() {
       return this.accounts.filter(account => account.deleted).length;
     },
+    /** Hợp nhất danh sách Độc giả (`_kind: 'reader'`) và Nhân viên (`_kind: 'staff'`) để hiển thị chung trên một bảng */
     accounts() {
       return [
         ...this.users.map(user => ({ ...user, _kind: "reader" })),
         ...this.staff.map(person => ({ ...person, _kind: "staff" })),
       ];
     },
+    /** Lọc danh sách tài khoản theo từ khóa tìm kiếm và bộ lọc trạng thái (`all`, `DanhSachDen`, `Khoa`, `deleted`) */
     filteredAccounts() {
       const query = this.search.trim().toLocaleLowerCase("vi");
       return this.accounts.filter(account => {
@@ -360,9 +385,11 @@ export default {
     this.fetchData();
   },
   watch: {
+    /** Đồng bộ tab lọc khi người dùng chọn trực tiếp từ menu dropdown trên `AppHeader` (`?filter=danhsachden` hoặc `?filter=locked`) */
     "$route.query.filter"(filter) {
       this.syncFilterFromRoute(filter);
     },
+    /** Khóa cuộn trang và quản lý focus bàn phím khi mở/đóng Modal khóa nhân viên */
     "staffStatusDialog.open"(open) {
       if (open) {
         this.staffStatusPreviousFocus = document.activeElement;
@@ -379,6 +406,7 @@ export default {
     document.body.style.overflow = this.previousBodyOverflow;
   },
   methods: {
+    /** Ánh xạ tham số `?filter=...` trên URL sang biến state `filterRole` */
     syncFilterFromRoute(filter) {
       if (filter === "danhsachden") {
         this.filterRole = "DanhSachDen";
@@ -388,6 +416,7 @@ export default {
         this.filterRole = "all";
       }
     },
+    /** Tải song song danh sách Độc giả và Nhân viên (bao gồm cả bản ghi đã xóa mềm `includeDeleted: true`) */
     async fetchData() {
       this.loading = true;
       try {
@@ -403,6 +432,7 @@ export default {
         this.loading = false;
       }
     },
+    /** Khóa khẩn cấp thẻ độc giả (`TrangThaiThe = 'Khoa'`), giữ nguyên `SoLanViPham` */
     async lockUser(u) {
       if (!confirm(`Khóa khẩn cấp thẻ của '${u.HoLot} ${u.Ten}'? Số lần vi phạm sẽ được giữ nguyên.`)) return;
       try {
@@ -413,6 +443,11 @@ export default {
         this.$refs.toast.show(err.response?.data?.message || "Lỗi khi khóa thẻ.", "error");
       }
     },
+    /**
+     * Mở khóa khẩn cấp thẻ độc giả (`PUT /api/docgia/:id/unblock`).
+     * Lưu ý nghiệp vụ: Mở khóa `Khoa` không reset `SoLanViPham`; nếu độc giả đã có >= 3 lần vi phạm
+     * thì sau khi mở khóa khẩn cấp, thẻ sẽ chuyển sang trạng thái `DanhSachDen`.
+     */
     async unblockUser(u) {
       const willRemainInDanhSachDen = (u.SoLanViPham || 0) >= 3;
       const consequence = willRemainInDanhSachDen
@@ -429,6 +464,10 @@ export default {
         this.$refs.toast.show(err.response?.data?.message || "Lỗi khi mở khóa thẻ.", "error");
       }
     },
+    /**
+     * Xét duyệt gỡ thẻ độc giả khỏi Danh sách đen (`PUT /api/docgia/:id/reinstate` - chỉ ADMIN).
+     * Đặt lại `SoLanViPham = 0` cho chu kỳ mới, chuyển trạng thái về `HoatDong` và lưu Nhật ký kiểm toán.
+     */
     async reinstateUser(u) {
       if (!confirm(`Xét gỡ thẻ khỏi danh sách đen cho '${u.HoLot} ${u.Ten}'? Số lần vi phạm hiện tại (${u.SoLanViPham || 0}) sẽ được đặt lại về 0. Nhật ký kiểm toán vẫn lưu quyết định này.`)) return;
       try {
@@ -439,6 +478,7 @@ export default {
         this.$refs.toast.show(err.response?.data?.message || "Lỗi khi xét gỡ khỏi danh sách đen.", "error");
       }
     },
+    /** Mở hộp thoại nhập lý do khóa hoặc mở khóa tài khoản nhân viên (`STAFF`) */
     async setStaffAccountStatus(account, lock) {
       this.staffStatusDialog = {
         open: true,
@@ -449,10 +489,12 @@ export default {
         submitting: false,
       };
     },
+    /** Đóng hộp thoại khóa/mở khóa tài khoản nhân viên */
     closeStaffStatusDialog() {
       if (this.staffStatusDialog.submitting) return;
       this.staffStatusDialog.open = false;
     },
+    /** Bẫy focus bàn phím (Focus Trap) và xử lý phím Escape bên trong Modal khóa/mở khóa nhân viên */
     handleStaffStatusDialogKeydown(event) {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -479,6 +521,7 @@ export default {
         first.focus();
       }
     },
+    /** Gửi yêu cầu khóa hoặc mở khóa tài khoản nhân viên kèm lý do kiểm toán lên Backend */
     async submitStaffAccountStatus() {
       const { account, lock } = this.staffStatusDialog;
       const verb = lock ? "khóa" : "mở khóa";
@@ -503,6 +546,7 @@ export default {
         this.staffStatusDialog.submitting = false;
       }
     },
+    /** Xóa mềm tài khoản Độc giả hoặc Nhân viên (`deleted = true`), chặn tự xóa tài khoản của chính mình */
     async deleteUser(u) {
       const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
       if (currentUser._id === u._id) {
@@ -522,6 +566,7 @@ export default {
         this.$refs.toast.show(msg, "error", 4500);
       }
     },
+    /** Khôi phục tài khoản Độc giả hoặc Nhân viên đã xóa mềm (`PUT /:id/restore`) */
     async restoreAccount(account) {
       const service = account._kind === "staff" ? nhanVienService : docGiaService;
       const id = account._id || (account._kind === "staff" ? account.MSNV : account.MaDocGia);
@@ -798,61 +843,34 @@ export default {
 .staff-status-dialog__submit:focus-visible,
 .staff-status-dialog__close:focus-visible { outline: 3px solid var(--neo-violet, #432dd7); outline-offset: 3px; }
 
-.staff-status-dialog__cancel:disabled,
 .staff-status-dialog__submit:disabled,
+.staff-status-dialog__cancel:disabled,
 .staff-status-dialog__close:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .staff-status-dialog__spinner {
   width: 15px;
   height: 15px;
   border: 2px solid currentColor;
-  border-right-color: transparent;
+  border-top-color: transparent;
   border-radius: 50%;
-  animation: staff-status-spin 650ms linear infinite;
+  animation: staff-status-spin 0.7s linear infinite;
 }
+
+.staff-status-dialog-enter-active,
+.staff-status-dialog-leave-active { transition: opacity 150ms ease; }
+.staff-status-dialog-enter-from,
+.staff-status-dialog-leave-to { opacity: 0; }
 
 @keyframes staff-status-spin { to { transform: rotate(360deg); } }
 
-.staff-status-dialog-enter-active,
-.staff-status-dialog-leave-active { transition: opacity 160ms ease; }
-.staff-status-dialog-enter-active .staff-status-dialog,
-.staff-status-dialog-leave-active .staff-status-dialog { transition: transform 160ms ease; }
-.staff-status-dialog-enter-from,
-.staff-status-dialog-leave-to { opacity: 0; }
-.staff-status-dialog-enter-from .staff-status-dialog,
-.staff-status-dialog-leave-to .staff-status-dialog { transform: translateY(8px); }
-
 @media (max-width: 767.98px) {
-  .admin-users-page {
-    gap: 1rem;
-  }
-
   .admin-filter-options {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 420px) {
-  .admin-filter-options .btn {
-    min-height: 52px;
-    padding-inline: 0.45rem;
-    font-size: 0.72rem;
+    grid-template-columns: 1fr;
   }
 
   .staff-status-overlay { padding: 0.75rem; }
-  .staff-status-dialog { max-height: calc(100dvh - 24px); padding: 1rem; }
   .staff-status-dialog__actions { flex-direction: column-reverse; }
   .staff-status-dialog__cancel,
   .staff-status-dialog__submit { width: 100%; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .staff-status-dialog-enter-active,
-  .staff-status-dialog-leave-active,
-  .staff-status-dialog-enter-active .staff-status-dialog,
-  .staff-status-dialog-leave-active .staff-status-dialog,
-  .staff-status-dialog__cancel,
-  .staff-status-dialog__submit { transition: none; }
-  .staff-status-dialog__spinner { animation-duration: 1200ms; }
 }
 </style>

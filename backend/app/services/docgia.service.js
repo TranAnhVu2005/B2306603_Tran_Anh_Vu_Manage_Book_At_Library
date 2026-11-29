@@ -48,7 +48,10 @@ class DocGiaService {
         this.TheoDoi = client.db().collection("theodoimuonsach");
     }
 
-    // Tự động tạo ra mã độc giả khi create, số thứ tự sẽ tăng lên - Completed
+    /**
+     * Tự động sinh mã độc giả tiếp theo theo định dạng `DG-000001`.
+     * Truy vấn mã lớn nhất hiện có và cộng thêm 1.
+     */
     async generateMaDocGia() {
         const last = await this.DocGia.find(
             { MaDocGia: { $regex: /^DG-\d{6}$/ } }, //Đúng mẫu
@@ -81,7 +84,11 @@ class DocGiaService {
         throw new Error("Giới tính không hợp lệ (chỉ chấp nhận Nam/Nữ/Khác.");
     }
 
-    // Lọc và chuẩn hóa dữ liệu đầu vào - Completed
+    /**
+     * Chuẩn hóa dữ liệu đầu vào theo whitelist trường CDM; băm mật khẩu bằng Bcrypt nếu có.
+     * Khi tạo mới (`isCreating = true`), gán mặc định VaiTro = "USER", TrangThaiThe = "HoatDong",
+     * SoLanViPham = 0 và PhienBanToken = 0 (dùng để thu hồi JWT khi khóa hoặc xóa mềm).
+     */
     async extractData(payload, isCreating = false) {
         const data = {};
         if (payload.HoLot !== undefined) data.HoLot = String(payload.HoLot).trim();
@@ -122,7 +129,10 @@ class DocGiaService {
         return data;
     }
 
-    // Đăng ký thẻ bạn đọc - Completed
+    /**
+     * Đăng ký thẻ bạn đọc mới bằng Số điện thoại Việt Nam (`0[35789]xxxxxxxx`).
+     * Kiểm tra trùng SĐT trên cả 3 collection: `docgia`, `nhanvien` và `yeucaunhanvien`.
+     */
     async create(payload) {
         const data = await this.extractData(payload, true);
         if (!data.HoLot || !data.Ten || !data.DienThoai || !data.MatKhau) {
@@ -158,7 +168,11 @@ class DocGiaService {
         return await this.findById(result.insertedId);
     }
 
-    // Tìm hồ sơ Google đã liên kết hoặc tạo hồ sơ độc giả mới không có số điện thoại giả.
+    /**
+     * Tìm hồ sơ Google đã liên kết (`GoogleId`) hoặc liên kết theo Email đã xác minh;
+     * nếu chưa có sẽ tạo mới tài khoản độc giả (`VaiTro: "USER"`) mà không tự sinh SĐT giả.
+     * Chặn đăng nhập (403) nếu tài khoản đã bị xóa mềm.
+     */
     async findOrCreateGoogleReader(profile) {
         const googleId = String(profile?.googleId || "").trim();
         const email = String(profile?.email || "").trim().toLowerCase();
@@ -239,7 +253,11 @@ class DocGiaService {
         }
     }
 
-    // Tìm kiếm độc giả có thể có bộ lọc - Completed
+    /**
+     * Lấy danh sách độc giả (mặc định ẩn tài khoản xóa mềm; chỉ trả metadata xóa khi `includeDeleted` = true).
+     * Hỗ trợ lọc theo từ khóa `search` (tên, mã thẻ, SĐT) và `trangThai` (HoatDong, Khoa, DanhSachDen).
+     * Luôn ép `VaiTro: "USER"` trong dữ liệu trả về.
+     */
     async find(filter = {}) {
         const query = filter.includeDeleted ? {} : { deleted: { $ne: true } };
         if (filter.search) {
@@ -369,7 +387,11 @@ class DocGiaService {
         return { MaDocGia: id, deleted: { $ne: true } };
     }
 
-    // Khóa người dùng - Completed
+    /**
+     * Khóa thẻ khẩn cấp: chỉ áp dụng cho thẻ đang `HoatDong` -> chuyển sang `Khoa` và tăng
+     * `PhienBanToken` (+1) để vô hiệu hóa ngay mọi JWT đang lưu hành của độc giả này.
+     * Không làm thay đổi `SoLanViPham`.
+     */
     async lock(id) {
         const filter = this.buildIdFilter(id);
         const current = await this.DocGia.findOne(filter, {
@@ -391,7 +413,11 @@ class DocGiaService {
         return result ? this.findById(id) : null;
     }
 
-    // Mở khóa thẻ - Completed
+    /**
+     * Mở khóa khẩn cấp cho thẻ đang ở trạng thái `Khoa`.
+     * Không reset `SoLanViPham`: nếu độc giả đã có >= 3 lần vi phạm, trạng thái sau mở khóa
+     * sẽ tự động chuyển về `DanhSachDen` thay vì `HoatDong`.
+     */
     async unblock(id) {
         const filter = this.buildIdFilter(id);
         const current = await this.DocGia.findOne(filter, {
@@ -411,7 +437,10 @@ class DocGiaService {
         return result ? this.findById(id) : null;
     }
 
-    // Admin xét gỡ khỏi danh sách đen: reset bộ đếm vi phạm của chu kỳ mới.
+    /**
+     * ADMIN xét gỡ độc giả khỏi `DanhSachDen`: đưa trạng thái thẻ về `HoatDong`
+     * và đặt lại `SoLanViPham = 0` cho chu kỳ mượn mới (lịch sử cũ được lưu ở AuditLog).
+     */
     async reinstate(id) {
         const filter = this.buildIdFilter(id);
         const result = await this.DocGia.findOneAndUpdate(
@@ -422,8 +451,10 @@ class DocGiaService {
         return result ? this.findById(id) : null;
     }
 
-    //Hàm xóa hồ sơ độc giả, ràng buộc không xóa khi còn phiếu mượn - Completed
-    // Xóa có thể dùng cả mã độc giả hoặc object id
+    /**
+     * Xóa mềm hồ sơ độc giả (`deleted: true`, `DeletedAt`, `DeletedBy`) và tăng `PhienBanToken`
+     * để thu hồi mọi JWT hiện tại. Từ chối nếu độc giả còn phiếu `ChoDuyet`, `ChoNhan` hoặc `DangMuon`.
+     */
     async delete(id, actorCode) {
         let filter = {};
         if (ObjectId.isValid(id)) {
@@ -461,6 +492,7 @@ class DocGiaService {
             : null;
     }
 
+    /** ADMIN khôi phục hồ sơ độc giả đã xóa mềm (xóa các cờ `deleted`, `DeletedAt`, `DeletedBy`). */
     async restore(id) {
         const filter = ObjectId.isValid(id)
             ? { $or: [{ _id: new ObjectId(id) }, { MaDocGia: id }] }

@@ -1,3 +1,14 @@
+/**
+ * =========================================================================================
+ * SERVICE: THỂ LOẠI SÁCH (theloai.service.js)
+ * =========================================================================================
+ * Collection MongoDB: "theloai" — danh mục cố định gồm 17 thể loại.
+ * Mỗi cuốn sách tham chiếu thể loại qua trường sach.MaTheLoai -> theloai.MaTheLoai.
+ * Danh mục được tự động khởi tạo khi server khởi động (ensureDefaults trong server.js).
+ * =========================================================================================
+ */
+
+/** Danh mục thể loại mặc định: [MaTheLoai, TenTheLoai]. */
 const THE_LOAI_MAC_DINH = [
     ["TL-0001", "Giáo trình và tài liệu học tập"],
     ["TL-0002", "Công nghệ thông tin"],
@@ -18,6 +29,7 @@ const THE_LOAI_MAC_DINH = [
     ["TL-0017", "Khác"],
 ];
 
+/** Các trường trả về cho client. */
 const publicFields = { _id: 1, MaTheLoai: 1, TenTheLoai: 1, MoTa: 1 };
 
 class TheLoaiService {
@@ -25,6 +37,11 @@ class TheLoaiService {
         this.TheLoai = client.db().collection("theloai");
     }
 
+    /**
+     * Đảm bảo 17 thể loại mặc định luôn tồn tại.
+     * Dùng upsert + $setOnInsert: nếu thể loại chưa có thì thêm mới, nếu đã có thì KHÔNG ghi đè
+     * (giữ nguyên tên/mô tả đã chỉnh sửa). Chạy nhiều lần vẫn an toàn (idempotent).
+     */
     async ensureDefaults() {
         await Promise.all(THE_LOAI_MAC_DINH.map(([MaTheLoai, TenTheLoai]) =>
             this.TheLoai.updateOne(
@@ -35,10 +52,12 @@ class TheLoaiService {
         ));
     }
 
+    /** Lấy toàn bộ thể loại, sắp xếp theo mã tăng dần. */
     async findAll() {
         return this.TheLoai.find({}, { projection: publicFields }).sort({ MaTheLoai: 1 }).toArray();
     }
 }
 
+// Gắn danh mục mặc định làm thuộc tính tĩnh để script seed / test có thể dùng lại.
 TheLoaiService.THE_LOAI_MAC_DINH = THE_LOAI_MAC_DINH;
 module.exports = TheLoaiService;

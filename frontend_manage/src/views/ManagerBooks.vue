@@ -1,6 +1,20 @@
+<!--
+  =========================================================================================
+  MÀN HÌNH QUẢN LÝ KHO SÁCH & TỒN KHO (MANAGER BOOKS VIEW - FRONTEND MANAGE)
+  =========================================================================================
+  Vai trò:
+  - Phục vụ Thủ thư (`STAFF`) và Quản trị viên (`ADMIN`) quản lý toàn bộ kho sách (`/manager/books`):
+    + Tra cứu, lọc nhanh đầu sách theo từ khóa (Tên sách, Tác giả, Mã sách, Mã NXB) và theo Thể loại (`MaTheLoai`).
+    + Điều chỉnh nhanh số lượng tồn kho `SoQuyen` (+/- 1 cuốn) ngay trên bảng.
+    + Thêm đầu sách mới hoặc chỉnh sửa thông tin sách kèm tải tệp ảnh bìa lên Cloudinary qua `FormData`.
+    + Xóa mềm đầu sách (`DELETE /api/sach/:id` -> đánh dấu `deleted = true`, ẩn khỏi danh mục mượn).
+    + Riêng Quản trị viên (`ADMIN`) có nút chuyển sang chế độ xem "Sách đã xóa mềm" (`includeDeleted: "true"`)
+      và khôi phục sách đã xóa mềm trở lại danh mục hoạt động (`restoreBook`).
+  =========================================================================================
+-->
 <template>
   <div class="vg-page manager-catalog-page">
-    <!-- Header Page -->
+    <!-- Header Page (Tiêu đề trang, nút bật xem Sách đã xóa mềm cho Admin, nút Thêm sách mới & Làm mới) -->
     <div class="vg-page-header d-flex justify-content-between align-items-center flex-wrap gap-3">
       <div>
         <span class="vg-section-label">
@@ -30,7 +44,7 @@
       </div>
     </div>
 
-    <!-- Search & Statistics Box -->
+    <!-- Search & Statistics Box (Thanh tìm kiếm từ khóa, lọc thể loại và thống kê tổng số quyển tồn kho) -->
     <div class="vg-shell manager-filter-shell">
       <div class="vg-core p-3 p-md-4">
         <div class="row align-items-center">
@@ -67,7 +81,7 @@
       </div>
     </div>
 
-    <!-- Table of Books -->
+    <!-- Table of Books (Bảng danh sách đầu sách kèm điều chỉnh nhanh tồn kho và thao tác Sửa / Xóa mềm / Khôi phục) -->
     <div class="vg-shell">
       <div class="vg-core p-3 p-md-4">
         <div v-if="loading" class="text-center py-5">
@@ -191,7 +205,7 @@
       </div>
     </div>
 
-    <!-- Create / Edit Book Modal -->
+    <!-- Create / Edit Book Modal (Modal biểu mẫu Thêm mới hoặc Cập nhật thông tin sách & ảnh bìa) -->
     <div v-if="showModal" class="ath-modal-overlay" @click.self="showModal = false">
       <div class="ath-modal-content manager-book-modal" style="max-width: 620px;">
         <div class="ath-modal-inner manager-modal-inner">
@@ -326,10 +340,13 @@ export default {
     };
   },
   computed: {
+    /** Kiểm tra người dùng có phải Quản trị viên (`ADMIN`) để hiển thị nút xem/khôi phục sách xóa mềm */
     isAdmin() { return authService.isAdmin(); },
+    /** Tính tổng số lượng quyển sách đang hoạt động trong kho */
     totalQuantity() {
       return this.books.filter((book) => !book.deleted).reduce((acc, book) => acc + (book.SoQuyen || 0), 0);
     },
+    /** Lọc danh sách đầu sách theo thể loại và từ khóa tìm kiếm */
     filteredBooks() {
       const selectedBooks = this.selectedGenre === "all" ? this.books : this.books.filter((book) => book.MaTheLoai === this.selectedGenre);
       if (!this.search.trim()) return selectedBooks;
@@ -343,6 +360,7 @@ export default {
     }
   },
   watch: {
+    /** Khóa cuộn nền trang và bật phím tắt Escape khi mở Modal thêm/sửa sách */
     showModal(val) {
       if (val) {
         document.body.style.overflow = "hidden";
@@ -361,15 +379,18 @@ export default {
     this.fetchData();
   },
   methods: {
+    /** Chuẩn hóa đường dẫn ảnh bìa sách (hỗ trợ URL Cloudinary HTTPS và ảnh `/uploads/` cũ) */
     assetUrl(path) {
       if (typeof path !== "string") return "";
       if (/^https:\/\//i.test(path)) return path;
       if (!path.startsWith("/uploads/")) return "";
       return `${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}${path}`;
     },
+    /** Đóng Modal khi nhấn phím Escape */
     handleKeyDown(e) {
       if (e.key === "Escape") this.showModal = false;
     },
+    /** Tải đồng thời danh sách sách, nhà xuất bản và thể loại từ Backend */
     async fetchData() {
       this.loading = true;
       try {
@@ -390,17 +411,21 @@ export default {
         this.loading = false;
       }
     },
+    /** Định dạng đơn giá tiền tệ Việt Nam (`₫`) */
     formatCurrency(val) {
       if (!val) return "0 ₫";
       return Number(val).toLocaleString("vi-VN") + " ₫";
     },
+    /** Định dạng ngày xóa mềm `DeletedAt` */
     formatDate(value) {
       return value ? new Intl.DateTimeFormat("vi-VN", { dateStyle: "short" }).format(new Date(value)) : "";
     },
+    /** Bật/tắt chế độ xem sách đã xóa mềm (dành riêng cho ADMIN) */
     toggleDeletedView() {
       this.showDeleted = !this.showDeleted;
       this.fetchData();
     },
+    /** Khôi phục đầu sách đã xóa mềm trở lại danh mục hoạt động (`PUT /api/sach/:id/restore`) */
     async restoreBook(book) {
       if (!confirm(`Khôi phục sách '${book.TenSach}' (${book.MaSach}) vào danh mục đang hoạt động?`)) return;
       try {
@@ -411,13 +436,16 @@ export default {
         this.$refs.toast.show(err.response?.data?.message || "Không thể khôi phục sách.", "error");
       }
     },
+    /** Ánh xạ mã NXB (`MaNXB`) sang tên hiển thị (`TENNXB`) */
     getPublisherName(maNxb) {
       const p = this.publishers.find(item => item.MaNXB === maNxb);
       return p ? p.TENNXB : (maNxb || "—");
     },
+    /** Ánh xạ mã thể loại (`MaTheLoai`) sang tên thể loại (`TenTheLoai`) */
     getGenreName(code) {
       return this.genres.find((genre) => genre.MaTheLoai === code)?.TenTheLoai || "Chưa phân loại";
     },
+    /** Tăng/giảm nhanh số lượng tồn kho `SoQuyen` của một đầu sách ngay trên dòng bảng */
     async quickAdjustStock(book, delta) {
       const newStock = (book.SoQuyen || 0) + delta;
       if (newStock < 0) return;
@@ -430,7 +458,7 @@ export default {
       }
     },
 
-    // Hàm bắt sự kiện khi người dùng chọn file ảnh
+    /** Hàm bắt sự kiện khi người dùng chọn file ảnh bìa từ máy tính */
     onFileChange(event) {
       const file = event.target.files[0];
       if (file) {
@@ -440,6 +468,7 @@ export default {
       }
     },
 
+    /** Mở Modal ở chế độ Thêm sách mới với giá trị mặc định */
     openCreateModal() {
       this.isEditing = false;
       this.selectedFile = null; // Làm trống file đã chọn
@@ -458,6 +487,7 @@ export default {
       };
       this.showModal = true;
     },
+    /** Mở Modal ở chế độ Chỉnh sửa thông tin sách hiện có */
     openEditModal(book) {
       this.isEditing = true;
       this.selectedFile = null; // Làm trống file đã chọn
@@ -467,7 +497,10 @@ export default {
       this.showModal = true;
     },
 
-    // Tinh chỉnh hàm lưu để sử dụng FormData thay vì JSON thông thường
+    /**
+     * Lưu thông tin sách (Thêm mới hoặc Cập nhật) bằng `FormData` để gửi đồng thời
+     * các trường văn bản và tệp ảnh bìa nhị phân lên Backend (upload Cloudinary).
+     */
     async saveBook() {
       this.saving = true;
       try {
@@ -506,6 +539,7 @@ export default {
         this.saving = false;
       }
     },
+    /** Xóa mềm đầu sách (`DELETE /api/sach/:id`) và ghi Nhật ký kiểm toán */
     async handleDelete(book) {
       if (!confirm(`Xác nhận xóa cuốn sách '${book.TenSach}' (${book.MaSach})?`)) return;
       try {

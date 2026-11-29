@@ -1,3 +1,21 @@
+<!--
+  =========================================================================================
+  THANH ĐIỀU HƯỚNG TRÊN CÙNG CỔNG QUẢN LÝ (APP HEADER - FRONTEND MANAGE)
+  =========================================================================================
+  Vai trò:
+  - Giữ nguyên bố cục nhận diện thương hiệu (Banner ảnh kệ sách `/bookshelf.jpg` + thanh menu
+    Neo-brutalism) đồng nhất với Cổng Độc Giả, nhưng phục vụ riêng cho nhân sự trên cổng 3002.
+  - Tự động hiển thị các mục menu theo phân quyền RBAC:
+    + Công khai: `Tra cứu sách` (điều hướng nội bộ tới `/catalog`).
+    + Khi đã đăng nhập (`STAFF` hoặc `ADMIN`): Hiển thị chuông thông báo `NotificationBell`,
+      menu `Hồ sơ cá nhân` (`/profile`), và dropdown `Nghiệp vụ thủ thư` (Duyệt mượn & Trả sách,
+      Quản lý kho sách, Quản lý Nhà xuất bản).
+    + Khi là `ADMIN`: Hiển thị thêm dropdown `Quản trị người dùng` (Quản lý tài khoản, Duyệt hồ sơ
+      nhân viên, Danh sách đen `DanhSachDen`, Danh sách thẻ bị khóa `Khoa`, Nhật ký hệ thống).
+    + Khi chưa đăng nhập (Guest): Hiển thị các nút CTA Đăng nhập nhân viên, Đăng ký nhân viên và
+      nút liên kết chéo mở sang Cổng Độc Giả (`readerPortalUrl` - cổng 3001).
+  =========================================================================================
+-->
 <template>
   <header class="header-shell w-100 border-bottom sticky-top shadow-sm"
     style="border-color: var(--paper-border) !important;">
@@ -15,7 +33,7 @@
       </div>
     </div>
 
-    <!-- Main Navigation Bar -->
+    <!-- Main Navigation Bar (Thanh điều hướng chính dạng lưới 3 cột trên Desktop) -->
     <div class="container header-navigation-shell py-2.5 align-items-center position-relative">
       <!-- Cột 1: Brand Logo & Nhận diện thương hiệu -->
       <div class="header-brand d-flex align-items-center">
@@ -32,20 +50,20 @@
         </router-link>
       </div>
 
-      <!-- Cột 2: Cụm điều hướng chính (Căn giữa thanh thoát) -->
+      <!-- Cột 2: Cụm điều hướng chính (Căn giữa thanh thoát trên màn hình >= 992px) -->
       <nav class="header-primary-nav d-none d-lg-flex align-items-center" style="gap: 0.35rem;">
-        <!-- Tra cứu sách -->
+        <!-- Tra cứu sách nội bộ trên cổng quản lý (/catalog) -->
         <router-link to="/catalog" class="ath-nav-link text-nowrap d-inline-flex align-items-center">
           Tra cứu sách
         </router-link>
 
-        <!-- Hồ sơ cá nhân -->
+        <!-- Hồ sơ cá nhân của nhân viên / Admin đang đăng nhập -->
         <router-link v-if="user" to="/profile" class="ath-nav-link text-nowrap d-inline-flex align-items-center"
           active-class="active fw-semibold text-primary bg-light">
           {{ authService.isReader(user) ? "Sách đang mượn" : "Hồ sơ cá nhân" }}
         </router-link>
 
-        <!-- Dropdown Nghiệp vụ Thủ thư -->
+        <!-- Dropdown Nghiệp vụ Thủ thư (Dành cho cả STAFF và ADMIN) -->
         <div v-if="isStaffOrAdmin" class="dropdown ath-nav-item" ref="managerDropdown">
           <button
             class="ath-nav-link text-nowrap dropdown-toggle bg-transparent border-0 d-inline-flex align-items-center"
@@ -70,7 +88,7 @@
           </div>
         </div>
 
-        <!-- Dropdown Quản trị Hệ thống -->
+        <!-- Dropdown Quản trị Hệ thống (Chỉ hiển thị riêng cho tài khoản ADMIN) -->
         <div v-if="isAdmin" class="dropdown ath-nav-item" ref="adminDropdown">
           <button
             class="ath-nav-link text-nowrap dropdown-toggle bg-transparent border-0 d-inline-flex align-items-center fw-bold text-danger me-4"
@@ -104,9 +122,9 @@
         </div>
       </nav>
 
-      <!-- Cột 3: User Account Actions & Mobile Toggle -->
+      <!-- Cột 3: User Account Actions & Mobile Toggle (Chuông thông báo, Menu tài khoản & Nút Hamburger) -->
       <div class="header-actions d-flex align-items-center gap-2">
-        <!-- Logged in State -->
+        <!-- Logged in State (Trạng thái đã đăng nhập: hiển thị Chuông thông báo + Avatar + Tên + Nhãn vai trò) -->
         <template v-if="user">
           <NotificationBell />
           <div class="dropdown" ref="userDropdown">
@@ -164,7 +182,7 @@
           </div>
         </template>
 
-        <!-- Guest State (Đăng nhập / Đăng ký đồng bộ kích thước và căn chỉnh) -->
+        <!-- Guest State (Đăng nhập / Đăng ký đồng bộ kích thước và căn chỉnh khi chưa có phiên nhân viên) -->
         <template v-else>
           <router-link to="/login" aria-label="Đăng nhập nhân viên" title="Đăng nhập nhân viên"
             class="guest-header-action me-lg-2 btn btn-outline-secondary text-decoration-none py-1.5 px-3 rounded-pill d-inline-flex align-items-center">
@@ -184,7 +202,7 @@
           </a>
         </template>
 
-        <!-- Mobile Hamburger Button -->
+        <!-- Mobile Hamburger Button (Nút đóng/mở ngăn kéo điều hướng trên thiết bị di động < 992px) -->
         <button class="btn btn-outline-secondary d-lg-none py-1.5 px-2.5 rounded-2"
           style="border-color: var(--paper-border)" type="button" @click="isMobileNavOpen = !isMobileNavOpen"
           aria-label="Toggle navigation" :aria-expanded="isMobileNavOpen" aria-controls="mobile-navigation">
@@ -193,11 +211,11 @@
       </div>
     </div>
 
-    <!-- Mobile Navigation Drawer Backdrop -->
+    <!-- Mobile Navigation Drawer Backdrop (Lớp phủ mờ phía sau khi mở menu trên mobile) -->
     <div v-if="isMobileNavOpen" class="position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50 d-lg-none"
       style="z-index: 1025;" @click="isMobileNavOpen = false"></div>
 
-    <!-- Mobile Navigation Drawer -->
+    <!-- Mobile Navigation Drawer (Ngăn kéo menu đầy đủ các chức năng STAFF/ADMIN cho màn hình nhỏ) -->
     <div v-if="isMobileNavOpen" id="mobile-navigation"
       class="d-lg-none border-top px-4 py-3 shadow-lg bg-white position-absolute w-100 mobile-navigation-drawer"
       style="z-index: 1030;">
@@ -271,6 +289,13 @@ import NotificationBell from "./NotificationBell.vue";
 export default {
   name: "AppHeader",
   components: { NotificationBell },
+  /**
+   * Trạng thái cục bộ (State) của Header:
+   * - `user`: Hồ sơ nhân viên/Admin đang đăng nhập trong phiên.
+   * - `isMenuOpen`, `isManagerMenuOpen`, `isAdminMenuOpen`: Cờ đóng/mở 3 menu dropdown trên Desktop.
+   * - `isMobileNavOpen`: Cờ đóng/mở menu ngăn kéo trên Mobile.
+   * - `avatarLoadError`: Cờ fallback về icon mặc định nếu URL ảnh đại diện bị lỗi tải.
+   */
   data() {
     return {
       authService,
@@ -283,9 +308,15 @@ export default {
     };
   },
   computed: {
+    /**
+     * Lấy URL gốc của Cổng Độc Giả từ biến môi trường `VITE_USER_APP_URL` (mặc định `http://localhost:3001` khi chạy dev).
+     */
     readerPortalUrl() {
       return import.meta.env.VITE_USER_APP_URL || "http://localhost:3001";
     },
+    /**
+     * Chuẩn hóa đường dẫn ảnh đại diện của nhân viên (hỗ trợ URL Cloudinary HTTPS và ảnh `/uploads/` nội bộ).
+     */
     profileAvatarUrl() {
       if (this.avatarLoadError) return "";
       let path = this.user?.AnhDaiDien;
@@ -297,15 +328,19 @@ export default {
       }
       return `${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}${path}`;
     },
+    /** Tên hiển thị của tài khoản đang đăng nhập */
     displayName() {
       return authService.getDisplayName(this.user);
     },
+    /** Kiểm tra quyền hiển thị cụm menu Nghiệp vụ thủ thư (`STAFF` hoặc `ADMIN`) */
     isStaffOrAdmin() {
       return authService.isStaffOrAdmin(this.user);
     },
+    /** Kiểm tra quyền hiển thị cụm menu Quản trị hệ thống (`ADMIN`) */
     isAdmin() {
       return authService.getRole(this.user) === "ADMIN";
     },
+    /** Đánh dấu active trên nút dropdown Nghiệp vụ thủ thư khi đang ở các trang `/manager/*` */
     isManagerActive() {
       return (
         this.$route.path.startsWith("/manager/borrows") ||
@@ -313,20 +348,31 @@ export default {
         this.$route.path.startsWith("/manager/publishers")
       );
     },
+    /** Đánh dấu active trên nút dropdown Quản trị người dùng khi đang ở các trang `/admin/*` */
     isAdminActive() {
       return this.$route.path.startsWith("/admin");
     },
   },
+  /**
+   * Lifecycle hook `created`: Đồng bộ thông tin user từ `localStorage` và đăng ký lắng nghe
+   * sự kiện click ngoài dropdown cũng như sự kiện `auth-user-updated` khi đăng nhập/cập nhật hồ sơ.
+   */
   created() {
     this.checkUser();
     document.addEventListener("click", this.handleDocumentClick);
     window.addEventListener("auth-user-updated", this.handleAuthUserUpdated);
   },
+  /**
+   * Lifecycle hook `beforeUnmount`: Gỡ bỏ các event listener trên `document` và `window` để tránh rò rỉ bộ nhớ.
+   */
   beforeUnmount() {
     document.removeEventListener("click", this.handleDocumentClick);
     window.removeEventListener("auth-user-updated", this.handleAuthUserUpdated);
   },
   watch: {
+    /**
+     * Tự động đóng toàn bộ các dropdown/menu mobile và đọc lại trạng thái user mỗi khi chuyển route.
+     */
     $route() {
       this.checkUser();
       this.isMenuOpen = false;
@@ -336,32 +382,38 @@ export default {
     },
   },
   methods: {
+    /** Đọc lại thông tin user từ `authService` và reset cờ lỗi ảnh đại diện */
     checkUser() {
       this.user = authService.getUser();
       this.avatarLoadError = false;
     },
+    /** Xử lý sự kiện CustomEvent `auth-user-updated` phát ra từ `authService` hoặc `ProfileView` */
     handleAuthUserUpdated(event) {
       this.user = event.detail || authService.getUser();
       this.avatarLoadError = false;
     },
+    /** Bật/tắt menu tài khoản cá nhân góc phải và đóng các dropdown khác */
     toggleMenu(e) {
       e.stopPropagation();
       this.isManagerMenuOpen = false;
       this.isAdminMenuOpen = false;
       this.isMenuOpen = !this.isMenuOpen;
     },
+    /** Bật/tắt dropdown Nghiệp vụ thủ thư */
     toggleManagerMenu(e) {
       e.stopPropagation();
       this.isMenuOpen = false;
       this.isAdminMenuOpen = false;
       this.isManagerMenuOpen = !this.isManagerMenuOpen;
     },
+    /** Bật/tắt dropdown Quản trị người dùng */
     toggleAdminMenu(e) {
       e.stopPropagation();
       this.isMenuOpen = false;
       this.isManagerMenuOpen = false;
       this.isAdminMenuOpen = !this.isAdminMenuOpen;
     },
+    /** Tự động đóng các menu dropdown khi người dùng click ra vùng trống bên ngoài */
     handleDocumentClick(e) {
       if (
         this.$refs.userDropdown &&
@@ -382,6 +434,7 @@ export default {
         this.isAdminMenuOpen = false;
       }
     },
+    /** Thực hiện đăng xuất: gọi API thu hồi JWT, xóa phiên cục bộ và điều hướng về `/login` */
     async handleLogout() {
       await authService.logout();
       this.user = null;

@@ -1,9 +1,22 @@
+<!--
+  =========================================================================================
+  THẺ HIỂN THỊ ĐẦU SÁCH TRONG DANH MỤC NỘI BỘ (CATALOG BOOK CARD - FRONTEND MANAGE)
+  =========================================================================================
+  Vai trò:
+  - Hiển thị thông tin tóm tắt của một đầu sách trên trang tra cứu nội bộ (`ManagerCatalog.vue`):
+    ảnh bìa (hoặc bìa dựng sẵn fallback khi sách chưa có ảnh), tình trạng tồn kho `SoQuyen`,
+    mã sách `MaSach`, tên sách, tác giả, nhà xuất bản, thể loại, năm xuất bản và đơn giá.
+  - Khác với `BookCard` ở Cổng Độc Giả (có nút "Đăng ký mượn"), thẻ sách trên Cổng Quản Lý
+    chỉ cung cấp nút "Xem chi tiết" điều hướng nội bộ tới `/catalog/books/:id` để nhân viên
+    tra cứu hoặc chuyển sang màn hình chỉnh sửa kho sách.
+  =========================================================================================
+-->
 <template>
   <!-- Double-Bezel: outer shell -->
   <article class="bk-shell">
     <!-- Double-Bezel: inner core -->
     <div class="bk-core">
-      <!-- ===== Top: cover + info ===== -->
+      <!-- ===== Top: cover + info (Khối ảnh bìa sách và thông tin định danh) ===== -->
       <div class="bk-top">
         <router-link :to="`/catalog/books/${book.MaSach}`" class="bk-cover-link" :aria-label="book.TenSach">
           <div class="bk-cover">
@@ -20,7 +33,7 @@
         </router-link>
 
         <div class="bk-info">
-          <!-- Trạng thái kho gọn gàng hơn -->
+          <!-- Trạng thái kho gọn gàng hơn (Phân màu theo ngưỡng tồn kho SoQuyen) -->
           <div class="bk-header-meta">
             <span class="bk-status" :class="book.SoQuyen > 2 ? 'is-ok' : book.SoQuyen > 0 ? 'is-low' : 'is-out'">
               <i class="bk-status-dot" aria-hidden="true"></i>
@@ -44,7 +57,7 @@
         </div>
       </div>
 
-      <!-- ===== Stats strip (Tinh gọn, sang trọng hơn) ===== -->
+      <!-- ===== Stats strip (Tinh gọn, sang trọng hơn: Năm xuất bản & Đơn giá) ===== -->
       <div class="bk-stats">
         <div class="bk-stat">
           <span class="bk-stat-label">Năm XB</span>
@@ -57,7 +70,7 @@
         </div>
       </div>
 
-      <!-- ===== Details action ===== -->
+      <!-- ===== Details action (Nút điều hướng nội bộ sang trang chi tiết sách) ===== -->
       <div class="bk-action">
         <router-link :to="`/catalog/books/${book.MaSach}`" class="bk-btn bk-btn-primary text-decoration-none">
           <span>Xem chi tiết</span>
@@ -75,6 +88,12 @@
 <script>
 export default {
   name: "BookCard",
+  /**
+   * Props nhận từ `ManagerCatalog.vue`:
+   * - `book`: Đối tượng sách từ collection `sach`.
+   * - `publisherName`: Tên Nhà xuất bản đã ánh xạ qua `MaNXB`.
+   * - `genreName`: Tên Thể loại đã ánh xạ qua `MaTheLoai`.
+   */
   props: {
     book: {
       type: Object,
@@ -88,16 +107,21 @@ export default {
   },
   data() {
     return {
+      // Đánh dấu khi ảnh bìa bị lỗi tải để chuyển sang hiển thị bìa dựng sẵn (`bk-cover-fallback`)
       imageFailed: false,
     };
   },
   computed: {
+    /**
+     * Chuẩn hóa URL ảnh bìa sách: hỗ trợ ảnh Cloudinary (`https://...`) và ảnh `/uploads/...` cũ.
+     */
     coverUrl() {
       const path = this.book?.HinhAnh || "";
       if (/^https:\/\//i.test(path)) return path;
       if (path.startsWith("/uploads/")) return `${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}${path}`;
       return path;
     },
+    /** Kiểm tra xem bản ghi sách có chuỗi đường dẫn ảnh bìa hợp lệ hay không */
     hasValidImage() {
       return (
         this.book &&
@@ -108,6 +132,7 @@ export default {
     },
   },
   methods: {
+    /** Định dạng đơn giá sách theo tiền tệ Việt Nam (`vi-VN`, đơn vị `₫`) */
     formatCurrency(value) {
       if (!value) return "0 ₫";
       return Number(value).toLocaleString("vi-VN") + " ₫";

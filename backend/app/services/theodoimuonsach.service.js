@@ -52,6 +52,11 @@ class TheoDoiMuonSachService {
         return addCalendarDays(key, days);
     }
 
+    /**
+     * Tự động quét và đóng các phiếu `ChoNhan` đã quá hạn nhận sách (`HanNhan < hôm nay`).
+     * Dùng `findOneAndUpdate` có điều kiện để nhiều worker không hoàn kho trùng nhau,
+     * cộng hoàn `+1 SoQuyen` về kho, ghi AuditLog và thông báo cho độc giả.
+     */
     // Hết hạn nhận sau hết ngày HanNhan; cập nhật trạng thái có điều kiện để worker nhiều instance không hoàn kho trùng.
     async expirePickupReservations() {
         const today = dateFromCalendarKey(this.dateKey());
@@ -86,7 +91,13 @@ class TheoDoiMuonSachService {
         return expired.length;
     }
 
-    // Service đăng ký mượn sách - Completed
+    /**
+     * Độc giả đăng ký mượn sách trực tuyến (`ChoDuyet`):
+     *   1) Chặn nếu thẻ ở trạng thái `DanhSachDen` hoặc `Khoa` (403).
+     *   2) Kiểm tra giới hạn tối đa 3 cuốn đang lưu thông (`ChoDuyet` + `ChoNhan` + `DangMuon`).
+     *   3) Kiểm tra sách còn tồn kho (`SoQuyen > 0`) và độc giả chưa đăng ký/mượn trùng cuốn này.
+     *   4) Chưa trừ tồn kho ở bước này; ghi AuditLog `BORROW_REQUESTED`.
+     */
     async createDangKy(payload) {
         await this.expirePickupReservations();
         const maDocGia = String(payload.MaDocGia || "").trim();
@@ -183,7 +194,12 @@ class TheoDoiMuonSachService {
         return await this.findById(result.insertedId);
     }
 
-    // Duyệt mượn - Completed
+    /**
+     * Thủ thư duyệt yêu cầu mượn (`ChoDuyet` -> `ChoNhan`):
+     *   - Trừ tồn kho có điều kiện (`SoQuyen > 0`, `$inc: -1`) để giữ riêng sách trong 3 ngày (`HanNhan`).
+     *   - Nếu phiếu vừa bị hủy/từ chối song song (`findOneAndUpdate` trả null), tự động hoàn trả lại kho.
+     *   - Ghi AuditLog `BORROW_APPROVED` và gửi thông báo hẹn đến nhận sách.
+     */
     async duyetMuon(id, msnv) {
         if (!msnv || String(msnv).trim() === "") {
             throw new Error("Mã số nhân viên (MSNV) là bắt buộc để thực hiện duyệt phiếu mượn.");
@@ -259,6 +275,11 @@ class TheoDoiMuonSachService {
         return updatedRecord;
     }
 
+    /**
+     * Thủ thư xác nhận bàn giao sách tại quầy (`ChoNhan` -> `DangMuon`):
+     *   - Kiểm tra chưa quá `HanNhan`; bắt đầu tính `NgayMuon` = hôm nay và `NgayHenTra` = +14 ngày.
+     *   - Ghi AuditLog `BORROW_HANDED_OVER` và thông báo hạn trả cho độc giả.
+     */
     async giaoSach(id, msnv) {
         if (!msnv || String(msnv).trim() === "") throw new Error("Không xác định được nhân viên bàn giao.");
         await this.expirePickupReservations();
@@ -310,6 +331,11 @@ class TheoDoiMuonSachService {
         return await this.findById(String(record._id));
     }
 
+    /**
+     * Độc giả tự gia hạn trực tuyến (`DangMuon`):
+     *   - Chỉ chủ phiếu, chưa quá hạn trả (`NgayHenTra > hôm nay`) và `SoLanGiaHan === 0`.
+     *   - Dùng atomic update cộng thêm 7 ngày vào hạn cũ, ghi AuditLog `BORROW_EXTENDED`.
+     */
     // Độc giả chỉ được gia hạn một lần, trước hạn trả; hạn mới tính từ hạn cũ thêm 7 ngày.
     async giaHan(id, maDocGia) {
         if (!ObjectId.isValid(id)) return null;
@@ -378,7 +404,10 @@ class TheoDoiMuonSachService {
         return await this.findById(String(record._id));
     }
 
-    // Từ chối kèm lý do - Completed
+    /**
+     * Thủ thư từ chối phiếu `ChoDuyet` -> `TuChoi` (bắt buộc có lý do `lyDo`),
+     * ghi AuditLog `BORROW_REJECTED` và thông báo cho độc giả.
+     */
     async tuChoi(id, lyDo, msnv) {
         if (!lyDo || String(lyDo).trim() === "") {
             throw new Error("Vui lòng cung cấp lý do từ chối phiếu mượn.");
@@ -431,6 +460,10 @@ class TheoDoiMuonSachService {
         return updatedRecord;
     }
 
+    /**
+     * Độc giả hủy phiếu trước khi nhận bàn giao (`ChoDuyet` hoặc `ChoNhan` -> `DaHuy`).
+     * Nếu phiếu đang ở `ChoNhan`, hoàn trả ngay `+1 SoQuyen` về kho sách.
+     */
     // Độc giả có thể hủy trước khi đã nhận sách; phiếu đã giữ kho phải hoàn kho.
     async huyDangKy(id, maDocGia) {
         if (!ObjectId.isValid(id)) return null;
@@ -476,7 +509,12 @@ class TheoDoiMuonSachService {
         return await this.findById(String(record._id));
     }
 
-    // Xác nhận trả sách có check có trễ hay không - Completed
+    /**
+     * Thủ thư xác nhận độc giả trả sách (`DangMuon` -> `DaTra`):
+     *   - Cộng hoàn `+1 SoQuyen` về kho.
+     *   - Nếu trả sau `NgayHenTra`, tăng `SoLanViPham` (+1); nếu đạt >= 3 lần thì tự động
+     *     chuyển thẻ độc giả sang `DanhSachDen` và gửi thông báo kỷ luật.
+     */
     async xacNhanTra(id, msnv) {
         const record = await this.findById(id);
         if (!record) {
@@ -546,7 +584,11 @@ class TheoDoiMuonSachService {
         return updatedRecord;
     }
 
-    // Do thủ thư thực hiện - Completed
+    /**
+     * Thủ thư lập biên bản báo mất sách tại quầy (`DangMuon` -> `MatSach`):
+     *   - Không hoàn tồn kho, tính `GiaTriBoiThuong = DonGia` của sách.
+     *   - Tăng `SoLanViPham` (+1), đạt >= 3 lần đưa vào `DanhSachDen`, ghi AuditLog và thông báo.
+     */
     async baoMat(id, ghiChu, msnv) {
         if (!ghiChu || String(ghiChu).trim() === "") {
             throw new Error("Vui lòng cung cấp biên bản hoặc ghi chú lý do báo mất sách.");
@@ -609,7 +651,12 @@ class TheoDoiMuonSachService {
         return updatedRecord;
     }
 
-    // Độc giả tự báo mất sách trực tuyến trên website để tiến hành đền bù qua PayOS
+    /**
+     * Độc giả tự báo mất sách trực tuyến (`DangMuon` -> `MatSach`):
+     *   - Kiểm tra đúng chủ phiếu, tính `GiaTriBoiThuong = DonGia`, không hoàn kho.
+     *   - Tăng `SoLanViPham` (+1), đạt >= 3 lần chuyển sang `DanhSachDen`.
+     *   - Ghi AuditLog `BOOK_REPORTED_LOST` và thông báo hướng dẫn thanh toán đền bù.
+     */
     async baoMatDocGia(id, ghiChu, maDocGia) {
         if (!ObjectId.isValid(id)) return null;
         const record = await this.TheoDoi.findOne({ _id: new ObjectId(id) });
@@ -727,7 +774,7 @@ class TheoDoiMuonSachService {
         return await this.TheoDoi.findOne({ _id: new ObjectId(id) }, { projection: publicFields });
     }
 
-    // Xóa phiếu mượn - Completed
+    /** Nhân viên xóa phiếu mượn lưu trữ và ghi AuditLog `BORROW_RECORD_DELETED`. */
     async delete(id, msnv) {
         if (!ObjectId.isValid(id)) return null;
         const current = await this.TheoDoi.findOne({ _id: new ObjectId(id) });

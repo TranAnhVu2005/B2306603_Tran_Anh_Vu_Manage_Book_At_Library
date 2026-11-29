@@ -1,20 +1,35 @@
+<!--
+  =========================================================================================
+  MÀN HÌNH ĐĂNG KÝ ỨNG TUYỂN NHÂN VIÊN THƯ VIỆN (STAFF REGISTER VIEW)
+  =========================================================================================
+  Vai trò:
+  - Cho phép ứng viên nộp hồ sơ đăng ký làm Thủ thư (`POST /api/yeu-cau-nhan-vien`).
+  - Khác với đăng ký Độc giả (kích hoạt thẻ ngay), hồ sơ đăng ký Nhân viên được lưu ở trạng thái
+    `ChoDuyet` và bắt buộc phải được Quản trị viên (`ADMIN`) phê duyệt tại màn hình
+    `AdminStaffApplications.vue` trước khi tài khoản `STAFF` được tạo và cho phép đăng nhập.
+  =========================================================================================
+-->
 <template>
+  <!-- Giữ nguyên ảnh nền background_login.jpg với lớp phủ gradient Neo-brutalism -->
   <section class="login-background">
     <div class="container">
       <div class="row justify-content-center">
         <div class="col-md-8 col-lg-6">
           <div class="ath-card p-4 p-md-5">
+            <!-- Đầu thẻ: Logo & Tiêu đề đăng ký nhân viên -->
             <div class="text-center pb-3 mb-4 border-bottom" style="border-color: var(--paper-border) !important;">
               <img src="@/assets/library_logo.png" alt="Logo Thư viện" class="mb-2" style="width:54px;height:54px;object-fit:contain" />
               <h1 class="font-serif-headline fw-bold mb-1 text-dark h4">Đăng ký làm nhân viên</h1>
               <p class="text-muted small mb-0">Hồ sơ cần được Quản trị viên duyệt trước khi tài khoản được kích hoạt.</p>
             </div>
+            <!-- Thông báo xác nhận sau khi đã gửi hồ sơ thành công -->
             <div v-if="submitted" class="alert alert-success" role="status">
               <strong>Đã gửi hồ sơ thành công.</strong> {{ submittedMessage }}
               <p class="mt-2 mb-0">Bạn có thể quay lại tra cứu kết quả bằng thông tin đã đăng ký.</p>
               <div class="mt-3"><router-link class="ath-btn-primary d-inline-flex text-decoration-none" to="/staff-application-status">Tra cứu trạng thái hồ sơ</router-link></div>
               <div class="mt-3"><router-link class="ath-btn-outline d-inline-flex text-decoration-none" to="/login">Quay lại đăng nhập</router-link></div>
             </div>
+            <!-- Biểu mẫu nhập thông tin ứng viên (Họ tên, Số điện thoại, Địa chỉ, Mật khẩu >= 8 ký tự) -->
             <form v-else @submit.prevent="submit">
               <div class="mb-3">
                 <label for="staff-name" class="small fw-bold text-dark mb-1">Họ và tên</label>
@@ -56,6 +71,7 @@ export default {
   components: { ToastNotification },
   data: () => ({ form: { HoTenNV: "", SoDienThoai: "", DiaChi: "", MatKhau: "" }, confirmPassword: "", loading: false, submitted: false, submittedMessage: "" }),
   methods: {
+    /** Kiểm tra khớp mật khẩu xác nhận và gửi hồ sơ đăng ký nhân viên lên Backend */
     async submit() {
       if (this.form.MatKhau !== this.confirmPassword) {
         this.$refs.toast.show("Mật khẩu xác nhận không khớp.", "error");

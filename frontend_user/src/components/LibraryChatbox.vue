@@ -1,4 +1,16 @@
 <template>
+  <!-- =====================================================================================
+       KHUNG CHAT TRỢ LÝ AI THƯ VIỆN CTU (LIBRARY CHATBOX)
+       Tích hợp Gemini AI kết hợp kho dữ liệu MongoDB của thư viện:
+       - Nút Launcher nổi ở góc dưới bên phải màn hình (`neo-chat-launcher`).
+       - Cửa sổ hội thoại Neo-brutalism (`neo-chat-panel`) gồm:
+         + Header thương hiệu & nút làm mới hội thoại.
+         + Thanh chip gợi ý nhanh (`quickPrompts`) giúp độc giả hỏi chỉ bằng 1 cú nhấp chuột.
+         + Vùng tin nhắn (`neo-chat-messages`): Render Markdown an toàn bằng parser tự viết
+           (`parseBlocks` + `parseInlineSegments`), TUYỆT ĐỐI KHÔNG dùng `v-html` để chống XSS,
+           đồng thời hiển thị các thẻ sách gợi ý (`suggestedBooks`) dẫn thẳng tới `/books/:MaSach`.
+         + Thanh nhập câu hỏi (`neo-chat-input-bar`).
+       ===================================================================================== -->
   <div class="neo-chatbox-root">
     <!-- Nút mở khung chat nổi góc dưới phải -->
     <button
@@ -193,15 +205,32 @@
 </template>
 
 <script>
+/**
+ * =========================================================================================
+ * COMPONENT TRỢ LÝ AI THƯ VIỆN (LIBRARY CHATBOX)
+ * =========================================================================================
+ * Quản lý giao diện và luồng hội thoại với Trợ lý AI thư viện (`chatbotService.ask`).
+ *
+ * Điểm nhấn kỹ thuật & bảo mật:
+ * 1. Giữ ngữ cảnh hội thoại: Gửi kèm 6 lượt tin nhắn gần nhất (`historyPayload`) lên Backend.
+ * 2. Phòng chống XSS (Cross-Site Scripting): Thay vì dùng `v-html` để hiển thị Markdown từ AI,
+ *    component tách văn bản thành cấu trúc cây dữ liệu qua `parseBlocks()` (heading, bullet, paragraph)
+ *    và `parseInlineSegments()` (in đậm `**...**`, mã inline `` `...` ``) rồi render bằng text interpolation `{{ seg.text }}`.
+ * 3. Tích hợp điều hướng: Hiển thị danh sách `suggestedBooks` đính kèm trong phản hồi AI dưới dạng
+ *    `<router-link>` dẫn tới trang chi tiết sách (`/books/:MaSach`).
+ * =========================================================================================
+ */
 import chatbotService from "../services/chatbot.service";
 import chatIcon from "../assets/chat_icon.webp";
 
+// Lời chào mở đầu mặc định khi độc giả mở khung chat hoặc bấm làm mới hội thoại
 const INITIAL_GREETING =
   "Xin chào! Mình là **Trợ lý Thư viện CTU**. Mình nắm rõ toàn bộ danh mục sách, thể loại, tóm tắt nội dung sách và quy định của thư viện.\n- Cần **tư vấn chọn sách hay**, tìm theo **thể loại** hoặc **mô tả nội dung sách**?\n- Cần hướng dẫn **mượn sách**, **gia hạn 7 ngày**, hay **báo mất & chuyển khoản đền bù trực tuyến qua PayOS**?\nBạn hãy bấm gợi ý bên trên hoặc nhập câu hỏi bất kỳ nhé!";
 
 export default {
   name: "LibraryChatbox",
   props: {
+    /** Tiền tố đường dẫn chi tiết sách (`"/books"` ở cổng độc giả). */
     bookDetailPrefix: {
       type: String,
       default: "/books",
@@ -210,9 +239,13 @@ export default {
   data() {
     return {
       chatIcon,
+      // Trạng thái đóng/mở khung chat
       isOpen: false,
+      // Nội dung câu hỏi người dùng đang gõ
       draft: "",
+      // Cờ chờ phản hồi từ API Chatbot
       loading: false,
+      // Danh sách các lượt tin nhắn trong phiên trò chuyện
       messages: [
         {
           role: "assistant",
@@ -220,6 +253,7 @@ export default {
           suggestedBooks: [],
         },
       ],
+      // Các nút gợi ý câu hỏi mẫu giúp độc giả thao tác nhanh
       quickPrompts: [
         { label: "Tư vấn chọn sách", prompt: "Tư vấn giúp tôi một số cuốn sách hay đang còn trong kho thư viện và mô tả nội dung của chúng." },
         { label: "Các thể loại sách", prompt: "Thư viện hiện có những thể loại sách nào? Giới thiệu giúp tôi từng thể loại." },
@@ -230,13 +264,16 @@ export default {
       ],
     };
   },
+  /** Lắng nghe phím `Escape` toàn cục để đóng nhanh khung chat. */
   mounted() {
     window.addEventListener("keydown", this.handleGlobalKeydown);
   },
+  /** Gỡ listener bàn phím khi component bị hủy. */
   beforeUnmount() {
     window.removeEventListener("keydown", this.handleGlobalKeydown);
   },
   methods: {
+    /** Bật/tắt cửa sổ chat; tự động cuộn xuống cuối và focus vào ô nhập liệu khi mở. */
     toggleChat() {
       this.isOpen = !this.isOpen;
       if (this.isOpen) {
@@ -246,11 +283,13 @@ export default {
         });
       }
     },
+    /** Đóng cửa sổ chat khi người dùng nhấn phím `Escape`. */
     handleGlobalKeydown(event) {
       if (event.key === "Escape" && this.isOpen) {
         this.isOpen = false;
       }
     },
+    /** Xóa lịch sử chat hiện tại và khôi phục về lời chào ban đầu. */
     resetConversation() {
       this.messages = [
         {
@@ -262,11 +301,18 @@ export default {
       this.draft = "";
       this.$nextTick(() => this.scrollToBottom());
     },
+    /** Gửi ngay một câu hỏi từ danh sách chip gợi ý nhanh (`quickPrompts`). */
     sendQuickPrompt(promptText) {
       if (this.loading) return;
       this.draft = promptText;
       this.handleSend();
     },
+    /**
+     * Xử lý gửi tin nhắn của độc giả lên Backend (`/api/chatbot/ask`):
+     * 1. Trích xuất tối đa 6 tin nhắn gần nhất làm ngữ cảnh (`historyPayload`).
+     * 2. Đẩy tin nhắn của user vào mảng `messages` và bật hiệu ứng typing (`loading = true`).
+     * 3. Nhận phản hồi `{ reply, suggestedBooks }` từ AI và hiển thị ra màn hình.
+     */
     async handleSend() {
       const text = this.draft.trim();
       if (!text || this.loading) return;
@@ -309,12 +355,17 @@ export default {
         });
       }
     },
+    /** Cuộn khung chứa tin nhắn xuống vị trí mới nhất ở dưới cùng. */
     scrollToBottom() {
       const el = this.$refs.messagesContainer;
       if (el) {
         el.scrollTop = el.scrollHeight;
       }
     },
+    /**
+     * Phân tích một dòng văn bản thành mảng các đoạn (`segments`) gồm văn bản thường,
+     * chữ in đậm (`**...**`) và mã inline (`` `...` ``) để render an toàn không cần `v-html`.
+     */
     parseInlineSegments(line) {
       const segments = [];
       const regex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
@@ -337,6 +388,9 @@ export default {
       }
       return segments.length ? segments : [{ text: line, bold: false, code: false }];
     },
+    /**
+     * Tách văn bản phản hồi nhiều dòng của AI thành các khối ngữ nghĩa (`heading`, `bullet`, `paragraph`).
+     */
     parseBlocks(rawText) {
       const lines = String(rawText || "").split(/\r?\n/);
       const blocks = [];

@@ -1,6 +1,19 @@
+<!--
+  =========================================================================================
+  MÀN HÌNH QUẢN LÝ NHÀ XUẤT BẢN (MANAGER PUBLISHERS VIEW - FRONTEND MANAGE)
+  =========================================================================================
+  Vai trò:
+  - Phục vụ Thủ thư (`STAFF`) và Quản trị viên (`ADMIN`) quản lý danh mục đối tác xuất bản
+    (`/manager/publishers`):
+    + Tra cứu nhanh Nhà xuất bản theo Mã NXB (`MaNXB`), Tên NXB (`TENNXB`) hoặc Địa chỉ (`DiaChi`).
+    + Thêm Nhà xuất bản mới (hệ thống Backend tự động sinh mã `MaNXB` chuẩn).
+    + Chỉnh sửa thông tin `TENNXB`, `DiaChi` (giữ cố định `MaNXB` read-only).
+    + Xóa Nhà xuất bản (Backend sẽ kiểm tra khóa ngoại và chặn xóa nếu đang có đầu sách thuộc NXB đó).
+  =========================================================================================
+-->
 <template>
   <div class="vg-page manager-publishers-page">
-    <!-- Header -->
+    <!-- Header (Tiêu đề trang, nút Thêm NXB mới & Làm mới) -->
     <div class="vg-page-header d-flex justify-content-between align-items-center flex-wrap gap-3">
       <div>
         <span class="vg-section-label">
@@ -22,7 +35,7 @@
       </div>
     </div>
 
-    <!-- Quick Search Box -->
+    <!-- Quick Search Box (Ô tìm kiếm nhanh theo mã, tên hoặc địa chỉ trụ sở NXB) -->
     <div class="vg-shell manager-filter-shell">
       <div class="vg-core p-3 p-md-4">
       <div class="row align-items-center">
@@ -44,7 +57,7 @@
       </div>
     </div>
 
-    <!-- Table of Publishers -->
+    <!-- Table of Publishers (Bảng danh sách Nhà xuất bản) -->
     <div class="vg-shell">
       <div class="vg-core p-3 p-md-4">
       <div v-if="loading" class="text-center py-5">
@@ -94,7 +107,7 @@
       </div>
     </div>
 
-    <!-- Modal Form -->
+    <!-- Modal Form (Modal Thêm mới hoặc Cập nhật thông tin Nhà xuất bản) -->
     <div v-if="showModal" class="ath-modal-overlay" @click.self="showModal = false">
       <div class="ath-modal-content publisher-modal">
         <div class="ath-modal-inner publisher-modal-inner">
@@ -164,6 +177,7 @@ export default {
     };
   },
   computed: {
+    /** Lọc danh sách Nhà xuất bản theo từ khóa tìm kiếm (`MaNXB`, `TENNXB`, `DiaChi`) */
     filteredPublishers() {
       if (!this.search.trim()) return this.publishers;
       const q = this.search.toLowerCase();
@@ -175,6 +189,7 @@ export default {
     }
   },
   watch: {
+    /** Khóa cuộn trang và bật phím tắt Escape khi mở Modal thêm/sửa NXB */
     showModal(val) {
       if (val) {
         document.body.style.overflow = "hidden";
@@ -193,11 +208,13 @@ export default {
     this.fetchData();
   },
   methods: {
+    /** Đóng Modal khi nhấn phím Escape */
     handleKeyDown(e) {
       if (e.key === "Escape") {
         this.showModal = false;
       }
     },
+    /** Tải toàn bộ danh sách Nhà xuất bản từ Backend */
     async fetchData() {
       this.loading = true;
       try {
@@ -208,6 +225,7 @@ export default {
         this.loading = false;
       }
     },
+    /** Mở Modal ở chế độ Thêm mới NXB */
     openCreateModal() {
       this.isEditing = false;
       this.form = {
@@ -216,11 +234,13 @@ export default {
       };
       this.showModal = true;
     },
+    /** Mở Modal ở chế độ Cập nhật thông tin NXB đã chọn */
     openEditModal(nxb) {
       this.isEditing = true;
       this.form = { ...nxb };
       this.showModal = true;
     },
+    /** Gửi dữ liệu tạo mới (`POST /api/nhaxuatban`) hoặc cập nhật (`PUT /api/nhaxuatban/:id`) NXB */
     async saveNXB() {
       this.saving = true;
       try {
@@ -245,6 +265,7 @@ export default {
         this.saving = false;
       }
     },
+    /** Xóa Nhà xuất bản (`DELETE /api/nhaxuatban/:id`) */
     async handleDelete(nxb) {
       if (!confirm(`Xác nhận xóa NXB '${nxb.TENNXB}' (${nxb.MaNXB})?`)) return;
       try {

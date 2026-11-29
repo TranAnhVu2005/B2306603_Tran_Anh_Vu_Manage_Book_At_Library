@@ -1,10 +1,19 @@
 <template>
+  <!-- =====================================================================================
+       TRANG ĐĂNG KÝ THẺ ĐỘC GIẢ TRỰC TUYẾN (REGISTER VIEW - FRONTEND_USER)
+       Cho phép người dùng mới tạo tài khoản Độc giả (`USER`):
+       - Thu thập đầy đủ trường theo CDM `DOCGIA`: Số điện thoại (`DienThoai`), Họ lót (`HoLot`),
+         Tên (`Ten`), Ngày sinh (`NgaySinh`), Giới tính (`Phai`: 1-Nam, 0-Nữ, 2-Khác),
+         Địa chỉ (`DiaChi`) và Mật khẩu (`MatKhau`).
+       - Sau khi đăng ký thành công, Backend tự động sinh mã thẻ `MaDocGia` (ví dụ `DG001`)
+         và hiển thị thông báo trên Toast trước khi chuyển sang trang Đăng nhập (`/login`).
+       ===================================================================================== -->
   <div class="register-background d-flex align-items-center justify-content-center">
     <div class="container">
       <div class="row justify-content-center">
         <div class="col-md-9 col-lg-7">
           <div class="ath-card p-4 p-md-5">
-            <!-- Header -->
+            <!-- Header (Logo thư viện & Tiêu đề biểu mẫu đăng ký) -->
             <div class="text-center pb-3 mb-4 border-bottom" style="border-color: var(--paper-border) !important;">
               <img
                 src="@/assets/library_logo.png"
@@ -20,8 +29,9 @@
               </small>
             </div>
 
+            <!-- Biểu mẫu đăng ký thông tin độc giả mới -->
             <form @submit.prevent="handleRegister">
-              <!-- Số điện thoại -->
+              <!-- Số điện thoại (Dùng làm tên đăng nhập chính của độc giả) -->
               <div class="mb-3">
                 <label class="small fw-bold mb-1 text-dark">Số điện thoại liên hệ:</label>
                 <div class="input-group">
@@ -38,7 +48,7 @@
                 </div>
               </div>
 
-              <!-- Họ tên đệm + Tên -->
+              <!-- Họ tên đệm + Tên (Tách riêng 2 trường HoLot và Ten theo đúng lược đồ CDM DOCGIA) -->
               <div class="row">
                 <div class="col-md-7 mb-3">
                   <label class="small fw-bold mb-1 text-dark">Họ và tên đệm:</label>
@@ -145,6 +155,7 @@
               </button>
             </form>
 
+            <!-- Liên kết quay lại trang Đăng nhập nếu đã có thẻ -->
             <div class="text-center mt-4 small text-muted">
               Đã có tài khoản?
               <router-link to="/login" class="fw-bold text-success text-decoration-none">
@@ -161,6 +172,15 @@
 </template>
 
 <script>
+/**
+ * =========================================================================================
+ * VIEW ĐĂNG KÝ TÀI KHOẢN ĐỘC GIẢ (REGISTER VIEW - FRONTEND_USER)
+ * =========================================================================================
+ * Gửi dữ liệu biểu mẫu đăng ký lên endpoint `POST /api/auth/register` thông qua `authService.register()`.
+ * Backend sẽ kiểm tra trùng số điện thoại, băm mật khẩu bằng BcryptJS, cấp mã thẻ `MaDocGia`
+ * tự động, gán trạng thái thẻ mặc định `HoatDong` và `SoLanViPham = 0`.
+ * =========================================================================================
+ */
 import ToastNotification from "../components/ToastNotification.vue";
 import authService from "../services/auth.service";
 
@@ -171,6 +191,7 @@ export default {
   },
   data() {
     return {
+      // Dữ liệu biểu mẫu đăng ký khớp với các trường của collection DOCGIA
       form: {
         HoLot: "",
         Ten: "",
@@ -180,10 +201,15 @@ export default {
         DienThoai: "",
         MatKhau: "",
       },
+      // Cờ khóa nút submit khi đang gửi request lên Server
       loading: false,
     };
   },
   methods: {
+    /**
+     * Gửi yêu cầu đăng ký thẻ độc giả mới:
+     * Hiển thị mã thẻ `MaDocGia` vừa được cấp trên Toast và tự động chuyển sang `/login` sau 1.5 giây.
+     */
     async handleRegister() {
       this.loading = true;
       try {

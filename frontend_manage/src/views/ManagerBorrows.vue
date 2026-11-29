@@ -1,3 +1,30 @@
+<!--
+  =========================================================================================
+  MÀN HÌNH QUẢN LÝ MƯỢN — TRẢ SÁCH & DUYỆT ĐỀN BÙ (MANAGER BORROWS VIEW - FRONTEND MANAGE)
+  =========================================================================================
+  Vai trò:
+  - Trung tâm vận hành nghiệp vụ cốt lõi hàng ngày của Thủ thư (`STAFF`) và Quản trị viên (`ADMIN`)
+    tại `/manager/borrows`.
+  - Tổ chức thành 4 thẻ thống kê nhanh (Stat Cards) và 4 Tab chuyên biệt:
+    1. Tab `Chờ xử lý` (`pending`): Gồm các phiếu `ChoDuyet` (độc giả mới gửi yêu cầu trực tuyến)
+       và `ChoNhan` (thủ thư đã duyệt giữ sách tại quầy 3 ngày chờ độc giả đến lấy).
+       + Thao tác `Duyệt & giữ sách` (`handleApprove`): Chuyển `ChoDuyet` -> `ChoNhan`, trừ tạm tồn kho
+         `SoQuyen - 1` và đặt hạn nhận sách 3 ngày (`HanNhan`).
+       + Thao tác `Từ chối` (`openRejectModal` / `confirmReject`): Chuyển sang `TuChoi` kèm lý do.
+       + Thao tác `Xác nhận giao sách` (`handleHandover`): Khi độc giả đến quầy nhận sách, chuyển
+         `ChoNhan` -> `DangMuon` và bắt đầu tính thời hạn mượn tiêu chuẩn 14 ngày (`NgayHenTra`).
+    2. Tab `Đang mượn` (`borrowing`): Theo dõi sách đang lưu hành và lọc nhanh sách `Chỉ quá hạn` (`onlyOverdue`).
+       + Thao tác `Đã trả` (`handleReturn`): Chuyển `DangMuon` -> `DaTra`, hoàn lại tồn kho `SoQuyen + 1`.
+         Nếu trả quá hạn `NgayHenTra`, Backend tự động cộng +1 lỗi vi phạm (đủ 3 lần vào `DanhSachDen`).
+       + Thao tác `Báo mất` (`openLossModal` / `confirmLoss`): Lập biên bản chuyển `DangMuon` -> `MatSach`,
+         cộng +1 lỗi vi phạm và tính số tiền đền bù (`GiaTriBoiThuong`).
+    3. Tab `Lịch sử` (`completed`): Lưu trữ các phiếu đã kết thúc (`DaTra`, `MatSach`, `TuChoi`, `DaHuy`, `QuaHanNhan`).
+    4. Tab `Đền bù mất sách` (`compensation`): Quản lý đối soát và phê duyệt các giao dịch đền bù mất sách
+       (cả 2 phương thức: Chuyển khoản QR `PayOS` và Trả tiền mặt `TrucTiep` tại quầy).
+       + Hỗ trợ `Kiểm tra PayOS` (`handleSyncPayos`), `Duyệt đền bù` (`confirmApprovePayos`) và
+         `Từ chối đền bù` (`confirmRejectPayos`).
+  =========================================================================================
+-->
 <template>
   <div class="vg-page">
     <div class="manager-borrows-page">
@@ -18,7 +45,7 @@
         </button>
       </div>
 
-      <!-- ===== STAT CARDS ===== -->
+      <!-- ===== STAT CARDS (4 thẻ thống kê tổng quan có thể click để chuyển nhanh sang Tab tương ứng) ===== -->
       <div class="stats-row reveal reveal-d1" data-reveal>
         <div class="vg-stat-card accent-yellow" @click="activeTab = 'pending'; onlyOverdue = false" role="button"
           tabindex="0">
@@ -56,7 +83,7 @@
       <!-- ===== MAIN TABLE SECTION ===== -->
       <div class="vg-shell reveal reveal-d2" data-reveal>
         <div class="vg-section-body">
-          <!-- Top bar: tabs + filter -->
+          <!-- Top bar: tabs + filter (Thanh chuyển đổi 4 Tab nghiệp vụ & ô tìm kiếm nhanh) -->
           <div class="vg-section-header">
             <div class="vg-tabs">
               <button class="vg-tab" :class="{ 'is-active': activeTab === 'pending' }"
@@ -132,7 +159,7 @@
             <p class="state-text">Hệ thống đang ở trạng thái đồng bộ.</p>
           </div>
 
-          <!-- Table -->
+          <!-- Table (Bảng danh sách phiếu mượn & giao dịch đền bù) -->
           <div v-else class="table-wrap">
             <table class="ath-table">
               <thead>
@@ -338,7 +365,7 @@
         </div>
       </div>
 
-      <!-- ===== REJECT MODAL ===== -->
+      <!-- ===== REJECT MODAL (Modal chọn hoặc nhập Lý do từ chối yêu cầu mượn sách) ===== -->
       <div v-if="showRejectModal" class="ath-modal-overlay" @click.self="showRejectModal = false">
         <div class="ath-modal-content">
           <div class="ath-modal-inner">
@@ -382,7 +409,7 @@
         </div>
       </div>
 
-      <!-- ===== LOSS MODAL ===== -->
+      <!-- ===== LOSS MODAL (Modal lập biên bản ghi nhận độc giả làm mất sách) ===== -->
       <div v-if="showLossModal" class="ath-modal-overlay" @click.self="showLossModal = false">
         <div class="ath-modal-content">
           <div class="ath-modal-inner">
@@ -418,7 +445,7 @@
         </div>
       </div>
 
-      <!-- ===== PAYOS APPROVE MODAL ===== -->
+      <!-- ===== PAYOS APPROVE MODAL (Modal xác nhận duyệt giao dịch đền bù mất sách PayOS hoặc Trả tại quầy) ===== -->
       <div v-if="showApprovePayosModal" class="ath-modal-overlay" @click.self="closeApprovePayosModal">
         <div class="ath-modal-content" role="dialog" aria-modal="true" aria-labelledby="approve-payos-title">
           <div class="ath-modal-inner">
@@ -464,7 +491,7 @@
         </div>
       </div>
 
-      <!-- ===== PAYOS REJECT MODAL ===== -->
+      <!-- ===== PAYOS REJECT MODAL (Modal nhập lý do từ chối yêu cầu xác nhận đền bù mất sách) ===== -->
       <div v-if="showRejectPayosModal" class="ath-modal-overlay" @click.self="closeRejectPayosModal">
         <div class="ath-modal-content" role="dialog" aria-modal="true" aria-labelledby="reject-payos-title">
           <div class="ath-modal-inner">
@@ -531,13 +558,16 @@ export default {
       activeTab: "pending",
       search: "",
       onlyOverdue: false,
+      // Trạng thái Modal báo mất sách
       showLossModal: false,
       selectedLossItem: null,
       lossReason: "Độc giả làm mất sách vật lý",
+      // Trạng thái Modal từ chối yêu cầu mượn
       showRejectModal: false,
       selectedRejectItem: null,
       rejectReason: "Độc giả đã đạt định mức tối đa 3 cuốn đang mượn",
       customRejectReason: "",
+      // Trạng thái Modal duyệt / từ chối giao dịch đền bù mất sách (PayOS / Trực tiếp)
       showApprovePayosModal: false,
       showRejectPayosModal: false,
       selectedPayosBorrow: null,
@@ -548,23 +578,30 @@ export default {
     };
   },
   computed: {
+    /** Danh sách các phiếu đang chờ duyệt (`ChoDuyet`) hoặc đã duyệt chờ độc giả đến quầy nhận (`ChoNhan`) */
     pendingList() { return this.borrows.filter(b => ["ChoDuyet", "ChoNhan"].includes(b.TrangThai)); },
+    /** Danh sách các phiếu đang trong thời gian mượn sách (`DangMuon`) */
     borrowingList() { return this.borrows.filter(b => b.TrangThai === "DangMuon"); },
+    /** Danh sách các phiếu đang mượn nhưng ngày hiện tại (`todayKey`) đã vượt quá `NgayHenTra` */
     overdueList() {
       const today = todayKey();
       return this.borrows.filter(b => b.TrangThai === "DangMuon" && b.NgayHenTra && today > dateKey(b.NgayHenTra));
     },
+    /** Danh sách các phiếu đã kết thúc vòng đời mượn trả (`DaTra`, `MatSach`, `TuChoi`, `DaHuy`, `QuaHanNhan`) */
     completedList() { return this.borrows.filter(b => ["DaTra", "MatSach", "TuChoi", "DaHuy", "QuaHanNhan"].includes(b.TrangThai)); },
+    /** Danh sách các phiếu báo mất sách (`MatSach`) hoặc có giao dịch đền bù gắn kèm */
     compensationBorrowList() {
       const txBorrowIds = new Set(this.compensations.map((tx) => tx.MaPhieuMuon));
       return this.borrows.filter((b) => b.TrangThai === "MatSach" || txBorrowIds.has(String(b._id)));
     },
+    /** Chọn danh sách nguồn tương ứng với Tab đang mở (`pending`, `borrowing`, `compensation`, `completed`) */
     currentDisplayList() {
       if (this.activeTab === "pending") return this.pendingList;
       if (this.activeTab === "borrowing") return this.onlyOverdue ? this.overdueList : this.borrowingList;
       if (this.activeTab === "compensation") return this.compensationBorrowList;
       return this.completedList;
     },
+    /** Lọc danh sách hiển thị theo từ khóa tìm kiếm (Mã độc giả, Tên độc giả, Mã sách, Tên sách) */
     filteredDisplayList() {
       if (!this.search.trim()) return this.currentDisplayList;
       const q = this.search.toLowerCase();
@@ -589,6 +626,7 @@ export default {
   created() { this.fetchData(); },
   mounted() { this.initReveal(); },
   methods: {
+    /** Khởi tạo hiệu ứng xuất hiện mượt cho các khối giao diện có `data-reveal` */
     initReveal() {
       if (this.revealObserver) this.revealObserver.disconnect();
       this.revealObserver = new IntersectionObserver(
@@ -597,10 +635,12 @@ export default {
       );
       this.$el.querySelectorAll("[data-reveal]").forEach(el => this.revealObserver.observe(el));
     },
+    /** Khóa/mở cuộn trang nền và gắn sự kiện phím Escape khi có bất kỳ Modal nào đang mở */
     syncModalScroll(isOpen) {
       if (isOpen) { document.body.style.overflow = "hidden"; window.addEventListener("keydown", this.handleKeyDown); }
       else { document.body.style.overflow = ""; window.removeEventListener("keydown", this.handleKeyDown); }
     },
+    /** Đóng các Modal khi nhấn phím Escape */
     handleKeyDown(e) {
       if (e.key === "Escape") {
         this.showLossModal = false;
@@ -611,6 +651,7 @@ export default {
         }
       }
     },
+    /** Tải đồng thời danh sách Phiếu mượn, Sách, Độc giả và Giao dịch đền bù mới nhất từ Backend */
     async fetchData() {
       this.loading = true;
       try {
@@ -628,9 +669,11 @@ export default {
       catch (err) { this.$refs.toast?.show(err.response?.data?.message || "Lỗi khi tải danh sách phiếu mượn.", "error"); }
       finally { this.loading = false; this.$nextTick(() => this.initReveal()); }
     },
+    /** Tìm giao dịch đền bù mất sách gắn với `borrowId` */
     compensationFor(borrowId) {
       return this.compensations.find((tx) => tx.MaPhieuMuon === String(borrowId)) || null;
     },
+    /** Mở Modal xác nhận duyệt giao dịch đền bù (PayOS hoặc Trả tại quầy) */
     openApprovePayosModal(borrowItem) {
       const tx = this.compensationFor(borrowItem?._id);
       if (!tx) return;
@@ -638,12 +681,14 @@ export default {
       this.selectedPayosTx = tx;
       this.showApprovePayosModal = true;
     },
+    /** Đóng Modal duyệt đền bù */
     closeApprovePayosModal() {
       if (this.processingPayos) return;
       this.showApprovePayosModal = false;
       this.selectedPayosBorrow = null;
       this.selectedPayosTx = null;
     },
+    /** Gửi xác nhận duyệt giao dịch đền bù mất sách (`PUT /api/payment/payos/transactions/:id/approve`) */
     async confirmApprovePayos() {
       if (!this.selectedPayosTx || this.processingPayos) return;
       this.processingPayos = true;
@@ -660,6 +705,7 @@ export default {
         this.processingPayos = false;
       }
     },
+    /** Mở Modal nhập lý do từ chối giao dịch đền bù */
     openRejectPayosModal(borrowItem) {
       const tx = this.compensationFor(borrowItem?._id);
       if (!tx) return;
@@ -668,12 +714,14 @@ export default {
       this.rejectPayosReason = "Chưa ghi nhận được giao dịch chuyển khoản tương ứng trên hệ thống ngân hàng / PayOS.";
       this.showRejectPayosModal = true;
     },
+    /** Đóng Modal từ chối đền bù */
     closeRejectPayosModal() {
       if (this.processingPayos) return;
       this.showRejectPayosModal = false;
       this.selectedPayosBorrow = null;
       this.selectedPayosTx = null;
     },
+    /** Gửi yêu cầu từ chối giao dịch đền bù kèm lý do (`PUT /api/payment/payos/transactions/:id/reject`) */
     async confirmRejectPayos() {
       if (!this.selectedPayosTx || this.processingPayos) return;
       const reason = this.rejectPayosReason.trim();
@@ -695,6 +743,7 @@ export default {
         this.processingPayos = false;
       }
     },
+    /** Chủ động đồng bộ/kiểm tra trạng thái thanh toán thực tế của đơn đền bù từ cổng PayOS */
     async handleSyncPayos(borrowItem) {
       try {
         const res = await payosService.getByBorrowId(borrowItem._id);
@@ -711,30 +760,41 @@ export default {
         this.$refs.toast?.show(err.response?.data?.message || "Không thể kiểm tra trạng thái PayOS.", "error");
       }
     },
+    /** Tra cứu đối tượng Độc giả từ `MaDocGia` */
     readerFor(maDocGia) {
       return this.readers.find((reader) => reader.MaDocGia === maDocGia) || null;
     },
+    /** Lấy họ tên đầy đủ của độc giả */
     readerName(maDocGia) {
       const reader = this.readerFor(maDocGia);
       return reader ? `${reader.HoLot} ${reader.Ten}`.trim() : maDocGia;
     },
+    /** Lấy số điện thoại của độc giả */
     readerPhone(maDocGia) {
       return this.readerFor(maDocGia)?.DienThoai || "";
     },
+    /** Tra cứu đối tượng Sách từ `MaSach` */
     bookFor(maSach) {
       return this.books.find((book) => book.MaSach === maSach) || null;
     },
+    /** Lấy tên đầu sách */
     bookName(maSach) {
       return this.bookFor(maSach)?.TenSach || maSach;
     },
+    /** Lấy đơn giá sách */
     bookPrice(maSach) {
       return this.bookFor(maSach)?.DonGia || 0;
     },
+    /** Kiểm tra phiếu đang mượn có bị trễ hạn trả (`todayKey() > dateKey(NgayHenTra)`) hay không */
     isLate(item) {
       if (item.TrangThai !== "DangMuon" || !item.NgayHenTra) return false;
       return todayKey() > dateKey(item.NgayHenTra);
     },
     formatDateOnly,
+    /**
+     * Duyệt yêu cầu mượn sách (`PUT /api/theodoimuonsach/:id/duyet`):
+     * Chuyển trạng thái `ChoDuyet` -> `ChoNhan`, trừ tạm tồn kho `SoQuyen - 1` và giữ sách 3 ngày.
+     */
     async handleApprove(item) {
       try {
         const res = await theoDoiService.duyet(item._id);
@@ -742,6 +802,10 @@ export default {
         this.fetchData();
       } catch (err) { this.$refs.toast.show(err.response?.data?.message || "Không thể duyệt yêu cầu mượn.", "error"); }
     },
+    /**
+     * Xác nhận bàn giao sách tại quầy (`PUT /api/theodoimuonsach/:id/giao-sach`):
+     * Chuyển trạng thái `ChoNhan` -> `DangMuon` và bắt đầu tính thời hạn mượn 14 ngày (`NgayHenTra`).
+     */
     async handleHandover(item) {
       try {
         const res = await theoDoiService.giaoSach(item._id);
@@ -749,24 +813,36 @@ export default {
         this.fetchData();
       } catch (err) { this.$refs.toast.show(err.response?.data?.message || "Không thể xác nhận bàn giao sách.", "error"); }
     },
+    /** Mở Modal chọn lý do từ chối yêu cầu mượn */
     openRejectModal(item) { this.selectedRejectItem = item; this.rejectReason = "Độc giả đã đạt định mức tối đa 3 cuốn đang mượn"; this.customRejectReason = ""; this.showRejectModal = true; },
+    /** Gửi xác nhận từ chối yêu cầu mượn (`PUT /api/theodoimuonsach/:id/tu-choi`) */
     async confirmReject() {
       if (!this.selectedRejectItem) return;
       const finalReason = this.rejectReason === "Khác" ? (this.customRejectReason.trim() || "Không đủ điều kiện") : this.rejectReason;
       try { const res = await theoDoiService.tuChoi(this.selectedRejectItem._id, finalReason); this.showRejectModal = false; this.$refs.toast.show(res.message || "Đã từ chối yêu cầu."); this.fetchData(); }
       catch { this.$refs.toast.show("Lỗi khi từ chối yêu cầu.", "error"); }
     },
+    /**
+     * Xác nhận độc giả trả sách tại quầy (`PUT /api/theodoimuonsach/:id/tra-sach`):
+     * Chuyển `DangMuon` -> `DaTra`, hoàn lại tồn kho `SoQuyen + 1` và kiểm tra vi phạm trễ hạn.
+     */
     async handleReturn(item) {
       if (!confirm(`Xác nhận độc giả đã trả cuốn sách '${this.bookName(item.MaSach)}'?`)) return;
       try { const res = await theoDoiService.xacNhanTra(item._id); this.$refs.toast.show(res.message || "Đã xác nhận trả sách và hoàn lại kho."); this.fetchData(); }
       catch (err) { this.$refs.toast.show(err.response?.data?.message || "Không thể xác nhận trả sách.", "error"); }
     },
+    /** Mở Modal lập biên bản báo mất sách */
     openLossModal(item) { this.selectedLossItem = item; this.lossReason = "Độc giả làm mất sách vật lý"; this.showLossModal = true; },
+    /**
+     * Xác nhận báo mất sách (`PUT /api/theodoimuonsach/:id/bao-mat`):
+     * Chuyển `DangMuon` -> `MatSach`, tính tiền bồi thường và cộng +1 lần vi phạm cho độc giả.
+     */
     async confirmLoss() {
       if (!this.selectedLossItem) return;
       try { const res = await theoDoiService.baoMat(this.selectedLossItem._id, this.lossReason); this.showLossModal = false; this.$refs.toast.show(res.message || "Đã ghi nhận mất sách."); this.fetchData(); }
       catch (err) { this.$refs.toast.show(err.response?.data?.message || "Lỗi khi báo mất sách.", "error"); }
     },
+    /** Xóa bản ghi phiếu lưu trữ đã hoàn tất/hủy (`DELETE /api/theodoimuonsach/:id`) */
     async handleDelete(item) {
       if (!confirm("Bạn có chắc chắn muốn xóa phiếu lưu trữ này?")) return;
       try { await theoDoiService.delete(item._id); this.$refs.toast.show("Đã xóa phiếu lưu trữ."); this.fetchData(); }

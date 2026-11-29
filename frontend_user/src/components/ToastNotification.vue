@@ -1,10 +1,15 @@
 <template>
+  <!-- =====================================================================================
+       THÔNG BÁO NỔI GÓC MÀN HÌNH (TOAST NOTIFICATION)
+       Sử dụng `<Teleport to="body">` của Vue 3 để gắn trực tiếp vào thẻ `<body>`, giúp Toast
+       luôn nổi trên cùng (`z-index: 2000`) mà không bị cắt bởi `overflow: hidden` của các thẻ cha.
+       ===================================================================================== -->
   <Teleport to="body">
     <Transition name="toast">
       <div v-if="visible" class="toast-wrapper" role="alert" aria-live="assertive">
         <div class="toast-shell">
           <div class="toast-core" :class="type === 'error' ? 'is-error' : 'is-success'">
-            <!-- Icon -->
+            <!-- Icon (Biểu tượng dấu X đỏ khi lỗi hoặc dấu tích xanh khi thành công) -->
             <span class="toast-icon" aria-hidden="true">
               <svg v-if="type === 'error'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>
@@ -14,10 +19,10 @@
               </svg>
             </span>
 
-            <!-- Message -->
+            <!-- Message (Nội dung thông báo) -->
             <span class="toast-message">{{ message }}</span>
 
-            <!-- Close -->
+            <!-- Close (Nút đóng nhanh thông báo) -->
             <button class="toast-close" type="button" @click="visible = false" aria-label="Đóng thông báo">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M18 6 6 18M6 6l12 12"/>
@@ -31,17 +36,36 @@
 </template>
 
 <script>
+/**
+ * =========================================================================================
+ * COMPONENT THÔNG BÁO PHẢN HỒI TỨC THÌ (TOAST NOTIFICATION)
+ * =========================================================================================
+ * Được các View cha (`HomeView`, `BookDetail`, `ProfileView`) truy cập thông qua `this.$refs.toast.show(...)`
+ * để hiển thị kết quả thành công (`type = "success"`) hoặc thông báo lỗi (`type = "error"`).
+ * Tự động ẩn sau `duration` mili-giây (mặc định 3500ms).
+ * =========================================================================================
+ */
 export default {
   name: "ToastNotification",
   data() {
     return {
+      // Trạng thái hiển thị của Toast
       visible: false,
+      // Nội dung thông điệp
       message: "",
+      // Loại thông báo: "success" (xanh lá) hoặc "error" (đỏ)
       type: "success",
+      // ID của bộ đếm setTimeout để hủy nếu có thông báo mới đè lên
       timeoutId: null,
     };
   },
   methods: {
+    /**
+     * Hiển thị thông báo Toast và tự động tắt sau `duration` (ms).
+     * @param {string} message - Nội dung thông báo cần hiển thị
+     * @param {"success"|"error"} type - Kiểu hiển thị
+     * @param {number} duration - Thời gian tồn tại (mặc định 3500ms)
+     */
     show(message, type = "success", duration = 3500) {
       this.message = message;
       this.type = type;

@@ -1,3 +1,17 @@
+/**
+ * @file backend/app/controllers/nhanvien.controller.js
+ * @description Bộ điều khiển xử lý các nghiệp vụ Quản lý Nhân viên, Cập nhật hồ sơ, Khóa/Mở khóa và Xóa mềm (Staff Controller Layer).
+ *
+ * Vai trò trong kiến trúc phân lớp (MEVN Stack):
+ * - Thuộc tầng Controller (`app/controllers/`), được gọi bởi `nhanvien.route.js`.
+ * - Tương tác với `NhanVienService`, `CloudinaryService`, `ThongBaoService` và `AuditLogService`.
+ * - Đảm bảo các nguyên tắc bảo mật và phân quyền:
+ *   1. Khi nhân viên (`STAFF` hoặc `ADMIN`) cập nhật hồ sơ (`PUT /api/nhanvien/:id`), bắt buộc chỉ được sửa
+ *      đúng hồ sơ của chính mình (`isOwnStaffProfile`).
+ *   2. Các thao tác quản trị nhân sự (tạo mới, xóa mềm, khôi phục, khóa/mở khóa tài khoản thủ thư)
+ *      đều ghi lại dấu vết đầy đủ vào Nhật ký kiểm toán (`nhatkykiemtoan`) và gửi thông báo cho nhân viên liên quan.
+ */
+
 const NhanVienService = require("../services/nhanvien.service");
 const MongoDB = require("../utils/mongodb.util");
 const ApiError = require("../api-error");
@@ -5,6 +19,10 @@ const ThongBaoService = require("../services/thongbao.service");
 const AuditLogService = require("../services/audit-log.service");
 const CloudinaryService = require("../services/cloudinary.service");
 
+/**
+ * Hàm phụ trợ xóa ảnh đại diện trên Cloudinary nếu quá trình lưu DB gặp lỗi hoặc sau khi nhân viên thay ảnh mới.
+ * @param {string} publicId - Định danh `public_id` của ảnh trên Cloudinary.
+ */
 async function deleteAvatarIfUnreferenced(publicId) {
     if (!publicId) return;
     try {
@@ -12,6 +30,15 @@ async function deleteAvatarIfUnreferenced(publicId) {
     } catch { /* Cleanup is best-effort; never hide the original request result. */ }
 }
 
+/**
+ * Xử lý POST `/api/nhanvien` — Quản trị viên tạo mới một tài khoản nhân viên (`STAFF` hoặc `ADMIN`).
+ * - Đầu vào: `req.body` (`HoTenNV`, `ChucVu`, `MatKhau`, `SoDienThoai`, `DiaChi`) và `req.file` (ảnh đại diện tùy chọn).
+ * - Luồng xử lý:
+ *   1. Nếu có đính kèm tệp ảnh, tải lên Cloudinary (`library/avatars`).
+ *   2. Gọi `NhanVienService.create(req.body)` để sinh mã `MSNV`, băm mật khẩu Bcrypt và lưu vào MongoDB.
+ *   3. Khởi tạo thông báo chào mừng gửi tới tài khoản nhân viên mới.
+ * - Kết quả trả về: HTTP 201 Created kèm hồ sơ nhân viên vừa tạo (không trả trường `MatKhau`).
+ */
 // Tạo tài khoản nhân viên - Completed
 exports.create = async (req, res, next) => {
     let uploadedAvatar;
@@ -41,6 +68,11 @@ exports.create = async (req, res, next) => {
     }
 };
 
+/**
+ * Xử lý GET `/api/nhanvien` — Quản trị viên lấy danh sách nhân viên trong hệ thống.
+ * - Đầu vào (`req.query`): Bộ lọc tìm kiếm và cờ `includeDeleted=true` (chỉ cho phép `ADMIN` xem tài khoản đã xóa mềm).
+ * - Kết quả trả về: HTTP 200 OK kèm mảng hồ sơ nhân viên.
+ */
 //Hàm tìm tất cả nhân viên - Completed
 exports.findAll = async (req, res, next) => {
     try {
@@ -55,6 +87,10 @@ exports.findAll = async (req, res, next) => {
     }
 };
 
+/**
+ * Xử lý GET `/api/nhanvien/:id` — Lấy thông tin chi tiết một nhân viên theo `_id` hoặc `MSNV`.
+ * - Kết quả trả về: HTTP 200 OK kèm đối tượng hồ sơ nhân viên, hoặc HTTP 404 nếu không tìm thấy.
+ */
 //Lấy thông tin một nhân viên - Completed
 exports.findOne = async (req, res, next) => {
     try {
@@ -69,10 +105,19 @@ exports.findOne = async (req, res, next) => {
     }
 };
 
+/**
+ * Xử lý PUT `/api/nhanvien/:id` — Nhân viên/Quản trị viên tự cập nhật hồ sơ cá nhân của chính mình.
+ * - Đầu vào: `req.params.id`, `req.body` (chỉ nhận `HoTenNV`, `SoDienThoai`, `DiaChi` nhờ middleware `allowFields`) và `req.file` (ảnh đại diện mới).
+ * - Bảo mật quyền sở hữu:
+ *   + Kiểm tra `req.user.type === "staff"` và `req.params.id` phải trùng với `req.user.id` hoặc `req.user.username` (`MSNV`).
+ *   + Nếu cố tình sửa hồ sơ của đồng nghiệp khác, trả về ngay HTTP 403 Forbidden.
+ * - Kết quả trả về: HTTP 200 OK kèm `{ message, data }` để cổng `frontend_manage` đồng bộ lại thông tin phiên.
+ */
 // Cập nhật hồ sơ nhân viên - Completed
 exports.update = async (req, res, next) => {
     let uploadedAvatar;
     try {
+        // Kiểm tra quyền sở hữu: nhân viên chỉ được cập nhật đúng hồ sơ của chính mình
         const isOwnStaffProfile = req.user?.type === "staff" &&
             (req.user.id === req.params.id || req.user.username === req.params.id);
         if (!isOwnStaffProfile) {
@@ -104,6 +149,11 @@ exports.update = async (req, res, next) => {
     }
 };
 
+/**
+ * Xử lý DELETE `/api/nhanvien/:id` — Quản trị viên xóa mềm (`soft delete`) tài khoản nhân viên.
+ * - Nghiệp vụ: Đánh dấu `deleted: true`, tăng `PhienBanToken` để thu hồi ngay phiên JWT của nhân viên đó,
+ *   và ghi nhật ký kiểm toán `STAFF_SOFT_DELETED`.
+ */
 // Xóa hồ sơ nhân viên - Completed
 exports.delete = async (req, res, next) => {
     try {
@@ -124,6 +174,10 @@ exports.delete = async (req, res, next) => {
     }
 };
 
+/**
+ * Xử lý PUT `/api/nhanvien/:id/restore` — Quản trị viên khôi phục tài khoản nhân viên đã bị xóa mềm.
+ * - Nghiệp vụ: Gỡ trạng thái xóa mềm và ghi nhận sự kiện `STAFF_RESTORED` vào nhật ký kiểm toán.
+ */
 exports.restore = async (req, res, next) => {
     try {
         const service = new NhanVienService(MongoDB.client);
@@ -140,6 +194,14 @@ exports.restore = async (req, res, next) => {
     }
 };
 
+/**
+ * Hàm dùng chung để Quản trị viên khóa (`Khoa`) hoặc mở khóa (`HoatDong`) tài khoản thủ thư.
+ * - Đầu vào: `req.params.id`, `req.body.LyDo` (bắt buộc từ 1 đến 500 ký tự), và trạng thái đích `status`.
+ * - Luồng xử lý:
+ *   1. Kiểm tra độ dài lý do (`LyDo`).
+ *   2. Gọi `NhanVienService.setAccountStatus` (nếu khóa tài khoản thì Service sẽ tăng `PhienBanToken` để ngắt phiên đăng nhập hiện tại của thủ thư).
+ *   3. Ghi nhật ký kiểm toán (`STAFF_ACCOUNT_LOCKED` / `STAFF_ACCOUNT_UNLOCKED`) và gửi thông báo kèm lý do cho nhân viên.
+ */
 async function updateStaffAccountStatus(req, res, next, status) {
     try {
         const reason = typeof req.body?.LyDo === "string" ? req.body.LyDo.trim() : "";
@@ -187,5 +249,8 @@ async function updateStaffAccountStatus(req, res, next, status) {
     }
 }
 
+// PUT /api/nhanvien/:id/lock — Khóa tài khoản thủ thư
 exports.lockAccount = (req, res, next) => updateStaffAccountStatus(req, res, next, "Khoa");
+
+// PUT /api/nhanvien/:id/unlock — Mở khóa tài khoản thủ thư
 exports.unlockAccount = (req, res, next) => updateStaffAccountStatus(req, res, next, "HoatDong");

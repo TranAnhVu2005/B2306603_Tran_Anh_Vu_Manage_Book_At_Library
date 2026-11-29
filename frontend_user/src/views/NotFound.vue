@@ -1,4 +1,9 @@
 <template>
+  <!-- =====================================================================================
+       TRANG LỖI ĐIỀU HƯỚNG 404 (NOT FOUND VIEW - FRONTEND_USER)
+       Được Vue Router hiển thị khi người dùng nhập một đường dẫn URL không khớp với bất kỳ
+       route nào trong `router/index.js` (`/:pathMatch(.*)*`).
+       ===================================================================================== -->
   <div class="py-5 text-center">
     <div class="vg-shell not-found-shell">
       <div class="vg-core not-found-core">
@@ -8,6 +13,7 @@
         <p class="not-found-copy">
           Trang bạn đang tìm kiếm không tồn tại hoặc tài liệu đã được chuyển sang danh mục lưu trữ khác.
         </p>
+        <!-- Nút đưa độc giả quay về Trang chủ danh mục sách -->
         <router-link to="/" class="ath-btn-primary text-decoration-none">
           Quay về trang chủ
           <span class="btn-island" aria-hidden="true">
@@ -22,6 +28,13 @@
 </template>
 
 <script>
+/**
+ * =========================================================================================
+ * VIEW LỖI 404 (NOT FOUND VIEW)
+ * =========================================================================================
+ * Hiển thị thông báo đường dẫn không tồn tại và cung cấp nút điều hướng an toàn về Trang chủ.
+ * =========================================================================================
+ */
 export default {
   name: "NotFound"
 };

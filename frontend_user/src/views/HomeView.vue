@@ -1,6 +1,19 @@
 <template>
+  <!-- =====================================================================================
+       TRANG CHỦ & DANH MỤC TRA CỨU SÁCH (HOME VIEW - FRONTEND_USER)
+       Trang trung tâm của Cổng Độc Giả (`frontend_user` - cổng 3001), bao gồm 3 phân vùng:
+       1. HERO SECTION: Giới thiệu Thư viện Đại học Cần Thơ và thanh thống kê nhanh
+          (Tổng số đầu sách, Số đầu sách sẵn sàng mượn, Hạn mức 03 cuốn/độc giả).
+       2. SEARCH & FILTER TOOLBAR: Ô tìm kiếm từ khóa tiếng Việt không dấu (theo Tên sách,
+          Tác giả, Mã sách) và thanh trạng thái các bộ lọc đang kích hoạt.
+       3. BOOKS CATALOG SECTION:
+          - Cột trái (`catalog-filter-shell`): Bộ lọc theo Nhà xuất bản, Thể loại, Khoảng giá
+            và checkbox "Chỉ sách còn trong kho".
+          - Cột phải (`catalog-results`): Lưới hiển thị các thẻ sách (`BookCard`) kèm thanh
+            phân trang (`catalog-pagination`, 10 sách/trang).
+       ===================================================================================== -->
   <div class="home-root">
-    <!-- ===== HERO SECTION ===== -->
+    <!-- ===== HERO SECTION (Banner chào mừng & Thống kê tổng quan thư viện) ===== -->
     <section class="hero-section p-5">
       <div class="hero-bg" aria-hidden="true"></div>
 
@@ -27,7 +40,7 @@
           Tra cứu và đăng ký mượn sách nhanh chóng, tiện lợi.
         </p>
 
-        <!-- Stats strip -->
+        <!-- Stats strip (Dải thống kê số lượng sách trực tiếp từ dữ liệu API) -->
         <div class="hero-stats reveal reveal-d3" data-reveal>
           <div class="hero-stat">
             <span class="hero-stat-num">{{ books.length }}</span>
@@ -47,13 +60,13 @@
       </div>
     </section>
 
-    <!-- ===== SEARCH & FILTER SECTION ===== -->
+    <!-- ===== SEARCH & FILTER SECTION (Thanh tìm kiếm từ khóa & Tóm tắt bộ lọc) ===== -->
     <section class="search-section">
       <div>
         <div class="vg-shell reveal" data-reveal>
           <div class="vg-core">
             <div class="search-bar-wrap">
-              <!-- Keyword -->
+              <!-- Keyword (Ô nhập từ khóa tìm kiếm theo tên sách, tác giả hoặc mã sách) -->
               <div class="search-input-wrap">
                 <svg class="search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
@@ -75,6 +88,7 @@
 
             </div>
 
+            <!-- Thanh công cụ bật/tắt bộ lọc trên mobile và hiển thị tóm tắt điều kiện lọc hiện hành -->
             <div class="search-toolbar">
               <button class="catalog-filter-toggle" type="button" aria-controls="catalog-filters" :aria-expanded="showFilters" @click="showFilters = !showFilters">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M7 12h10M10 19h4"/></svg>
@@ -103,9 +117,10 @@
       </div>
     </section>
 
-    <!-- ===== BOOKS CATALOG SECTION ===== -->
+    <!-- ===== BOOKS CATALOG SECTION (Khu vực bộ lọc cột trái & Lưới thẻ sách cột phải) ===== -->
     <section class="catalog-section">
       <div class="catalog-layout">
+        <!-- Cột bên trái: Sidebar bộ lọc đa tiêu chí (Nhà xuất bản, Thể loại, Khoảng giá, Còn trong kho) -->
         <aside id="catalog-filters" class="vg-shell catalog-filter-shell" :class="{ 'is-open': showFilters }" aria-label="Bộ lọc sách">
           <div class="vg-core catalog-filter-core">
             <div class="catalog-filter-heading">
@@ -124,8 +139,10 @@
             <label class="catalog-stock-filter"><input type="checkbox" v-model="availableOnly" /> <span>Chỉ sách còn trong kho</span></label>
           </div>
         </aside>
+
+        <!-- Cột bên phải: Danh sách kết quả sách & Phân trang -->
         <div class="catalog-results">
-        <!-- Section header -->
+        <!-- Section header (Tiêu đề danh mục, chỉ số kết quả đang hiển thị và nút Làm mới) -->
         <div class="catalog-header reveal" data-reveal>
           <div>
             <span class="vg-section-label">Danh mục sách</span>
@@ -141,13 +158,13 @@
           </button>
         </div>
 
-        <!-- Loading -->
+        <!-- Loading (Hiệu ứng spinner khi đang tải danh sách sách) -->
         <div v-if="loading" class="state-center reveal" data-reveal>
           <div class="vg-spinner"></div>
           <p class="state-text">Đang tải danh mục sách...</p>
         </div>
 
-        <!-- Empty -->
+        <!-- Empty (Hiển thị khi không có đầu sách nào khớp điều kiện lọc) -->
         <div v-else-if="filteredBooks.length === 0" class="vg-shell reveal" data-reveal>
           <div class="vg-core empty-state">
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" style="color: var(--ink-muted);" aria-hidden="true">
@@ -164,7 +181,7 @@
           </div>
         </div>
 
-        <!-- Grid -->
+        <!-- Grid (Lưới thẻ sách thuộc trang hiện tại `paginatedBooks`) -->
         <div v-else class="books-grid">
           <div
             v-for="(book, idx) in paginatedBooks"
@@ -176,6 +193,8 @@
             <BookCard :book="book" :publisher-name="getPublisherName(book.MaNXB)" :genre-name="getGenreName(book.MaTheLoai)" @borrow="openBorrowModal" />
           </div>
         </div>
+
+        <!-- Thanh điều hướng phân trang (hiển thị tối đa 5 nút số trang xung quanh trang hiện tại) -->
         <nav v-if="totalPages > 1" class="catalog-pagination" aria-label="Phân trang danh mục sách">
           <button class="catalog-page-button" type="button" :disabled="currentPage === 1" @click="goToPage(currentPage - 1)">Trước</button>
           <button v-for="page in visiblePageNumbers" :key="page" class="catalog-page-button" :class="{ 'is-current': page === currentPage }" type="button" :aria-current="page === currentPage ? 'page' : undefined" :aria-label="`Trang ${page}`" @click="goToPage(page)">{{ page }}</button>
@@ -185,7 +204,7 @@
       </div>
     </section>
 
-    <!-- Borrow Modal -->
+    <!-- Borrow Modal (Modal xác nhận đăng ký mượn sách) -->
     <BorrowModal
       :show="showBorrowModal"
       :book="selectedBook"
@@ -193,12 +212,25 @@
       @confirm="submitBorrowRequest"
     />
 
-    <!-- Toast -->
+    <!-- Toast (Thông báo kết quả thao tác) -->
     <ToastNotification ref="toast" />
   </div>
 </template>
 
 <script>
+/**
+ * =========================================================================================
+ * VIEW TRANG CHỦ & TRA CỨU SÁCH (HOME VIEW - FRONTEND_USER)
+ * =========================================================================================
+ * Quản lý toàn bộ luồng khám phá học liệu và đăng ký mượn nhanh từ danh mục:
+ * 1. Tải song song (`Promise.all`) 3 nguồn dữ liệu công khai: Sách (`sachService`),
+ *    Nhà xuất bản (`nxbService`), và Thể loại (`theloaiService`).
+ * 2. Tìm kiếm tiếng Việt thông minh (`normalizeSearchText`): chuẩn hóa Unicode NFD và loại bỏ
+ *    dấu thanh + chuyển `đ/Đ -> d`, cho phép gõ không dấu vẫn tìm khớp tên sách/tác giả có dấu.
+ * 3. Lọc kết hợp theo Nhà xuất bản, Thể loại, Khoảng giá (`matchesPriceRange`) và tình trạng còn sách.
+ * 4. Kiểm tra tư cách mượn thời gian thực (`authService.fetchMe()`) trước khi mở `BorrowModal`.
+ * =========================================================================================
+ */
 import BookCard from "../components/BookCard.vue";
 import CatalogFilterSelect from "../components/CatalogFilterSelect.vue";
 import BorrowModal from "../components/BorrowModal.vue";
@@ -214,37 +246,56 @@ export default {
   components: { BookCard, BorrowModal, CatalogFilterSelect, ToastNotification },
   data() {
     return {
+      // Danh sách toàn bộ đầu sách đang lưu hành
       books: [],
+      // Danh mục Nhà xuất bản để lọc và hiển thị tên NXB
       publishers: [],
+      // Danh mục Thể loại sách để lọc và hiển thị nhãn thể loại
       genres: [],
+      // Cờ hiển thị trạng thái đang tải dữ liệu
       loading: false,
+      // Từ khóa tìm kiếm do người dùng nhập
       searchKeyword: "",
+      // Cờ đóng/mở khung bộ lọc trên màn hình di động
       showFilters: false,
+      // Mã NXB đang chọn trong bộ lọc ("all" = tất cả)
       selectedPublisher: "all",
+      // Mã Thể loại đang chọn trong bộ lọc ("all" = tất cả)
       selectedGenre: "all",
+      // Khoảng giá đang chọn trong bộ lọc ("all" = tất cả)
       selectedPriceRange: "all",
+      // Cờ chỉ hiển thị các đầu sách còn tồn kho (SoQuyen > 0)
       availableOnly: false,
+      // Trang hiện tại của danh mục phân trang
       currentPage: 1,
+      // Số lượng thẻ sách hiển thị trên mỗi trang
       pageSize: 10,
+      // Cờ điều khiển đóng/mở BorrowModal
       showBorrowModal: false,
+      // Đầu sách đang được chọn để đăng ký mượn
       selectedBook: null,
+      // Cờ chống bấm nút mượn liên tiếp trong khi đang kiểm tra trạng thái thẻ từ Server
       checkingBorrowStatus: false,
+      // Đối tượng IntersectionObserver cho hiệu ứng cuộn trang (scroll reveal)
       revealObserver: null,
     };
   },
   computed: {
+    /** Tạo mảng tùy chọn Nhà xuất bản cho component `CatalogFilterSelect`. */
     publisherFilterOptions() {
       return [
         { value: "all", label: "Tất cả NXB" },
         ...this.publishers.map((publisher) => ({ value: publisher.MaNXB, label: publisher.TENNXB })),
       ];
     },
+    /** Tạo mảng tùy chọn Thể loại cho component `CatalogFilterSelect`. */
     genreFilterOptions() {
       return [
         { value: "all", label: "Tất cả thể loại" },
         ...this.genres.map((genre) => ({ value: genre.MaTheLoai, label: genre.TenTheLoai })),
       ];
     },
+    /** Tạo mảng tùy chọn Khoảng giá cho component `CatalogFilterSelect`. */
     priceFilterOptions() {
       return [
         { value: "all", label: "Tất cả mức giá" },
@@ -254,15 +305,22 @@ export default {
         { value: "250000-up", label: "Từ 250.000 ₫" },
       ];
     },
+    /** Đếm số lượng tiêu chí lọc nâng cao đang được bật (hiển thị trên badge nút Bộ lọc mobile). */
     activeFilterCount() {
       return Number(this.selectedPublisher !== "all") + Number(this.selectedGenre !== "all") + Number(this.selectedPriceRange !== "all") + Number(this.availableOnly);
     },
+    /** Kiểm tra xem có bất kỳ từ khóa tìm kiếm hoặc bộ lọc nào đang được áp dụng hay không. */
     hasActiveFilters() {
       return !!this.searchKeyword.trim() || this.selectedPublisher !== "all" || this.selectedGenre !== "all" || this.selectedPriceRange !== "all" || this.availableOnly;
     },
+    /** Đếm tổng số đầu sách hiện còn tồn kho (`SoQuyen > 0`) để hiển thị trên Hero Banner. */
     availableBooksCount() {
       return this.books.filter((b) => b.SoQuyen > 0).length;
     },
+    /**
+     * Danh sách sách sau khi áp dụng đồng thời cả 5 bộ lọc:
+     * Từ khóa (Tên sách / Tác giả / Mã sách) + Nhà xuất bản + Thể loại + Khoảng giá + Còn trong kho.
+     */
     filteredBooks() {
       const keyword = this.normalizeSearchText(this.searchKeyword.trim());
 
@@ -278,52 +336,66 @@ export default {
         return matchesKeyword && matchesPublisher && matchesGenre && matchesPrice && matchesAvailability;
       });
     },
+    /** Tổng số trang dựa trên số lượng kết quả đã lọc và `pageSize` (tối thiểu 1 trang). */
     totalPages() {
       return Math.max(1, Math.ceil(this.filteredBooks.length / this.pageSize));
     },
+    /** Cắt mảng `filteredBooks` để lấy đúng 10 đầu sách của trang hiện tại (`currentPage`). */
     paginatedBooks() {
       const start = (this.currentPage - 1) * this.pageSize;
       return this.filteredBooks.slice(start, start + this.pageSize);
     },
+    /** Chỉ số thứ tự của cuốn sách đầu tiên trên trang hiện tại (ví dụ: 1, 11, 21...). */
     resultRangeStart() {
       return this.filteredBooks.length ? (this.currentPage - 1) * this.pageSize + 1 : 0;
     },
+    /** Chỉ số thứ tự của cuốn sách cuối cùng trên trang hiện tại. */
     resultRangeEnd() {
       return Math.min(this.currentPage * this.pageSize, this.filteredBooks.length);
     },
+    /** Tính danh sách tối đa 5 số trang hiển thị trên thanh phân trang. */
     visiblePageNumbers() {
       const start = Math.max(1, Math.min(this.currentPage - 2, this.totalPages - 4));
       return Array.from({ length: Math.min(5, this.totalPages) }, (_, index) => start + index);
     },
   },
   watch: {
+    /** Khi kết quả lọc thay đổi: đưa phân trang về trang 1 và khởi tạo lại hiệu ứng reveal. */
     filteredBooks() {
       this.currentPage = 1;
       this.$nextTick(() => this.initReveal());
     },
+    /** Khi chuyển sang trang khác: kích hoạt hiệu ứng reveal cho các thẻ sách mới render. */
     paginatedBooks() {
       this.$nextTick(() => this.initReveal());
     },
   },
+  /** Tải toàn bộ dữ liệu Sách, NXB, Thể loại khi khởi tạo View. */
   created() {
     this.fetchData();
   },
+  /** Khởi tạo hiệu ứng xuất hiện khi cuộn trang sau khi mount. */
   mounted() {
     this.initReveal();
   },
+  /** Ngắt IntersectionObserver khi rời khỏi trang. */
   beforeUnmount() {
     if (this.revealObserver) this.revealObserver.disconnect();
   },
   methods: {
+    /** Tra cứu tên Nhà xuất bản từ `MaNXB`. */
     getPublisherName(maNxb) {
       return this.publishers.find((publisher) => publisher.MaNXB === maNxb)?.TENNXB || "";
     },
+    /** Tra cứu tên Thể loại từ `MaTheLoai`. */
     getGenreName(code) {
       return this.genres.find((genre) => genre.MaTheLoai === code)?.TenTheLoai || "Chưa phân loại";
     },
+    /** Lấy nhãn tiếng Việt hiển thị cho mã khoảng giá đang lọc. */
     getPriceRangeName(range) {
       return ({ "under-50000": "Dưới 50.000 ₫", "50000-100000": "50.000–dưới 100.000 ₫", "100000-250000": "100.000–dưới 250.000 ₫", "250000-up": "Từ 250.000 ₫" })[range] || "Tất cả mức giá";
     },
+    /** Kiểm tra đơn giá sách (`value`) có nằm trong khoảng giá (`range`) được chọn hay không. */
     matchesPriceRange(value, range) {
       if (range === "all") return true;
       const price = Number(value);
@@ -333,6 +405,7 @@ export default {
       if (range === "100000-250000") return price >= 100000 && price < 250000;
       return range === "250000-up" && price >= 250000;
     },
+    /** Thiết lập IntersectionObserver để tạo hiệu ứng fade-in khi người dùng cuộn tới các phần tử `[data-reveal]`. */
     initReveal() {
       if (typeof IntersectionObserver === "undefined") {
         this.$el.querySelectorAll("[data-reveal]").forEach((el) => {
@@ -361,6 +434,10 @@ export default {
         }
       });
     },
+    /**
+     * Chuẩn hóa chuỗi tiếng Việt để tìm kiếm không phân biệt hoa/thường và không phân biệt dấu:
+     * tách tổ hợp dấu Unicode (`NFD`), xóa dấu thanh (`\u0300-\u036f`) và đổi `đ/Đ` thành `d`.
+     */
     normalizeSearchText(value) {
       return String(value ?? "")
         .normalize("NFD")
@@ -368,6 +445,7 @@ export default {
         .replace(/[đĐ]/g, "d")
         .toLocaleLowerCase("vi");
     },
+    /** Gọi song song 3 API lấy danh sách Sách, Nhà xuất bản và Thể loại. */
     async fetchData() {
       this.loading = true;
       try {
@@ -382,6 +460,7 @@ export default {
         this.$nextTick(() => this.initReveal());
       }
     },
+    /** Làm mới riêng danh sách đầu sách (dùng khi bấm nút "Làm mới" hoặc sau khi đặt mượn thành công). */
     async fetchBooks() {
       this.loading = true;
       try {
@@ -393,12 +472,15 @@ export default {
         this.$nextTick(() => this.initReveal());
       }
     },
+    /** Xóa nhanh từ khóa trong ô tìm kiếm. */
     clearSearch() { this.searchKeyword = ""; },
+    /** Chuyển tới trang chỉ định và cuộn mượt lên đầu khu vực danh mục sách. */
     goToPage(page) {
       if (page < 1 || page > this.totalPages || page === this.currentPage) return;
       this.currentPage = page;
       this.$nextTick(() => this.$el.querySelector(".catalog-section")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     },
+    /** Đặt lại toàn bộ từ khóa và các bộ lọc về trạng thái mặc định ban đầu. */
     resetFilters() {
       this.searchKeyword = "";
       this.selectedPublisher = "all";
@@ -406,6 +488,11 @@ export default {
       this.selectedPriceRange = "all";
       this.availableOnly = false;
     },
+    /**
+     * Xử lý sự kiện `@borrow` từ `BookCard`:
+     * Kiểm tra phiên đăng nhập độc giả và gọi `authService.fetchMe()` để đảm bảo thẻ không bị
+     * `Khoa` hoặc nằm trong `DanhSachDen` trước khi hiển thị `BorrowModal`.
+     */
     async openBorrowModal(book) {
       let user = authService.getUser();
       if (!authService.isLoggedIn() || !user) {
@@ -441,6 +528,10 @@ export default {
       this.selectedBook = book;
       this.showBorrowModal = true;
     },
+    /**
+     * Gửi yêu cầu đăng ký mượn sách lên Backend (`POST /api/theodoimuonsach`).
+     * Khi thành công: đóng Modal, hiện Toast thông báo và tải lại danh sách sách để cập nhật `SoQuyen`.
+     */
     async submitBorrowRequest(payload) {
       try {
         const result = await theoDoiService.dangKyMuon({

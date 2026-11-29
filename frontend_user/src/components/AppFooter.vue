@@ -1,11 +1,19 @@
 <template>
+  <!-- =====================================================================================
+       CHÂN TRANG CỔNG ĐỘC GIẢ (APP FOOTER)
+       Giữ nhận diện thương hiệu và bố cục 3 cột đồng nhất giữa Cổng Độc Giả (`frontend_user`)
+       và Cổng Quản Lý (`frontend_manage`):
+       - Cột 1: Logo & giới thiệu đồ án học phần CT449 - ĐH Cần Thơ.
+       - Cột 2: Tóm tắt nội quy mượn trả sách (tối đa 3 cuốn, hạn 14 ngày, vi phạm 3 lần vào Danh sách đen).
+       - Cột 3: Địa chỉ liên hệ Trường CNTT&TT - Đại học Cần Thơ.
+       ===================================================================================== -->
   <footer
     class="w-100 text-light py-5 mt-auto"
     style="background-color: #181614; border-top: 1px solid #292524"
   >
     <div class="container">
       <div class="row pb-3 mb-4" style="border-bottom: 1px solid #292524">
-        <!-- Col 1: Identity -->
+        <!-- Col 1: Identity (Logo hệ thống và thông tin tác giả thực hiện) -->
         <div class="col-lg-4 col-md-6 mb-4 mb-lg-0">
           <div class="d-flex align-items-center mb-3">
             <img
@@ -29,7 +37,7 @@
           </p>
         </div>
 
-        <!-- Col 2: Nội quy -->
+        <!-- Col 2: Nội quy (Các quy tắc nghiệp vụ cốt lõi của thư viện) -->
         <div class="col-lg-4 col-md-6 mb-4 mb-lg-0">
           <h6
             class="text-uppercase fw-bold mb-3"
@@ -51,7 +59,7 @@
           </ul>
         </div>
 
-        <!-- Col 4: Liên hệ -->
+        <!-- Col 4: Liên hệ (Địa chỉ, Email và Số điện thoại hỗ trợ độc giả) -->
         <div class="col-lg-4 col-md-6">
           <h6
             class="text-uppercase fw-bold mb-3"
@@ -72,7 +80,7 @@
         </div>
       </div>
 
-      <!-- Copyright -->
+      <!-- Copyright (Bản quyền hệ thống ở đáy Footer) -->
       <div
         class="d-flex flex-column flex-sm-row justify-content-between align-items-center small text-muted"
       >
@@ -83,6 +91,14 @@
 </template>
 
 <script>
+/**
+ * =========================================================================================
+ * COMPONENT CHÂN TRANG (APP FOOTER)
+ * =========================================================================================
+ * Component tĩnh hiển thị thông tin nhận diện dự án, tóm tắt nội quy mượn trả sách
+ * và thông tin liên hệ ở cuối mọi trang của Cổng Độc Giả (`frontend_user`).
+ * =========================================================================================
+ */
 export default {
   name: "AppFooter",
 };

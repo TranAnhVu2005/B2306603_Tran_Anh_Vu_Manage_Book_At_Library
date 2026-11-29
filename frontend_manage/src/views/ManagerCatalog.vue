@@ -1,6 +1,20 @@
+<!--
+  =========================================================================================
+  MÀN HÌNH TRA CỨU DANH MỤC SÁCH NỘI BỘ (MANAGER CATALOG VIEW - FRONTEND MANAGE)
+  =========================================================================================
+  Vai trò:
+  - Giao diện tra cứu trực quan (`/catalog`) dành cho Thủ thư (`STAFF`) và Quản trị viên (`ADMIN`)
+    ngay trên Cổng Quản Lý (cổng 3002), giữ trải nghiệm đồng nhất với trang chủ Cổng Độc Giả
+    (giữ ảnh nền `background_homeview.jpg`, thống kê đầu sách, bộ lọc Neo-brutalism `CatalogFilterSelect`
+    và phân trang 10 sách/trang).
+  - Hỗ trợ tìm kiếm tiếng Việt không dấu (`normalizeSearchText`), lọc theo Nhà xuất bản (`MaNXB`),
+    Thể loại (`MaTheLoai`), Khoảng giá (`DonGia`) và tình trạng còn sách trong kho (`SoQuyen > 0`).
+  - Mọi thẻ sách (`CatalogBookCard`) đều điều hướng nội bộ sang `/catalog/books/:id`.
+  =========================================================================================
+-->
 <template>
   <div class="home-root">
-    <!-- ===== HERO SECTION ===== -->
+    <!-- ===== HERO SECTION (Banner giới thiệu & Dải thống kê nhanh tổng số đầu sách / sách sẵn sàng mượn) ===== -->
     <section class="hero-section p-5">
       <div class="hero-bg" aria-hidden="true"></div>
 
@@ -48,7 +62,7 @@
       </div>
     </section>
 
-    <!-- ===== SEARCH & FILTER SECTION ===== -->
+    <!-- ===== SEARCH & FILTER SECTION (Thanh tìm kiếm từ khóa và hiển thị trạng thái các bộ lọc đang bật) ===== -->
     <section class="search-section">
       <div>
         <div class="vg-shell reveal" data-reveal>
@@ -106,7 +120,7 @@
       </div>
     </section>
 
-    <!-- ===== BOOKS CATALOG SECTION ===== -->
+    <!-- ===== BOOKS CATALOG SECTION (Cột bên trái: Bộ lọc đa tiêu chí - Cột bên phải: Lưới thẻ sách & Phân trang) ===== -->
     <section class="catalog-section">
       <div class="catalog-layout">
         <aside id="catalog-filters" class="vg-shell catalog-filter-shell" :class="{ 'is-open': showFilters }"
@@ -182,7 +196,7 @@
             </div>
           </div>
 
-          <!-- Grid -->
+          <!-- Grid (Lưới kết xuất thẻ sách CatalogBookCard) -->
           <div v-else class="books-grid">
             <div v-for="(book, idx) in paginatedBooks" :key="book._id" class="reveal"
               :class="`reveal-d${Math.min(idx % 6 + 1, 4)}`" data-reveal>
@@ -191,6 +205,7 @@
             </div>
           </div>
         </div>
+        <!-- Thanh điều hướng phân trang -->
         <nav v-if="totalPages > 1" class="catalog-pagination" aria-label="Phân trang danh mục sách">
           <button class="catalog-page-button" type="button" :disabled="currentPage === 1" @click="goToPage(currentPage - 1)">Trước</button>
           <button v-for="page in visiblePageNumbers" :key="page" class="catalog-page-button" :class="{ 'is-current': page === currentPage }" type="button" :aria-current="page === currentPage ? 'page' : undefined" :aria-label="`Trang ${page}`" @click="goToPage(page)">{{ page }}</button>
@@ -233,18 +248,21 @@ export default {
     };
   },
   computed: {
+    /** Tạo danh sách tùy chọn cho dropdown lọc Nhà xuất bản */
     publisherFilterOptions() {
       return [
         { value: "all", label: "Tất cả NXB" },
         ...this.publishers.map((publisher) => ({ value: publisher.MaNXB, label: publisher.TENNXB })),
       ];
     },
+    /** Tạo danh sách tùy chọn cho dropdown lọc Thể loại */
     genreFilterOptions() {
       return [
         { value: "all", label: "Tất cả thể loại" },
         ...this.genres.map((genre) => ({ value: genre.MaTheLoai, label: genre.TenTheLoai })),
       ];
     },
+    /** Tạo danh sách tùy chọn cho dropdown lọc Khoảng giá */
     priceFilterOptions() {
       return [
         { value: "all", label: "Tất cả mức giá" },
@@ -254,15 +272,19 @@ export default {
         { value: "250000-up", label: "Từ 250.000 ₫" },
       ];
     },
+    /** Đếm số lượng bộ lọc đang được áp dụng (hiển thị badge trên nút Bộ lọc ở mobile) */
     activeFilterCount() {
       return Number(this.selectedPublisher !== "all") + Number(this.selectedGenre !== "all") + Number(this.selectedPriceRange !== "all") + Number(this.availableOnly);
     },
+    /** Kiểm tra xem người dùng có đang bật bất kỳ từ khóa hay bộ lọc nào không */
     hasActiveFilters() {
       return !!this.searchKeyword.trim() || this.selectedPublisher !== "all" || this.selectedGenre !== "all" || this.selectedPriceRange !== "all" || this.availableOnly;
     },
+    /** Đếm số lượng đầu sách hiện còn tồn kho (`SoQuyen > 0`) */
     availableBooksCount() {
       return this.books.filter((b) => b.SoQuyen > 0).length;
     },
+    /** Lọc danh sách đầu sách theo từ khóa (hỗ trợ không dấu), NXB, Thể loại, Khoảng giá và Tồn kho */
     filteredBooks() {
       const keyword = this.normalizeSearchText(this.searchKeyword.trim());
 
@@ -278,25 +300,31 @@ export default {
         return matchesKeyword && matchesPublisher && matchesGenre && matchesPrice && matchesAvailability;
       });
     },
+    /** Tổng số trang sau khi lọc */
     totalPages() {
       return Math.max(1, Math.ceil(this.filteredBooks.length / this.pageSize));
     },
+    /** Cắt mảng sách cho trang hiện tại (`currentPage`) */
     paginatedBooks() {
       const start = (this.currentPage - 1) * this.pageSize;
       return this.filteredBooks.slice(start, start + this.pageSize);
     },
+    /** Thứ tự bản ghi bắt đầu của trang hiện tại */
     resultRangeStart() {
       return this.filteredBooks.length ? (this.currentPage - 1) * this.pageSize + 1 : 0;
     },
+    /** Thứ tự bản ghi kết thúc của trang hiện tại */
     resultRangeEnd() {
       return Math.min(this.currentPage * this.pageSize, this.filteredBooks.length);
     },
+    /** Danh sách tối đa 5 nút số trang hiển thị trên thanh phân trang */
     visiblePageNumbers() {
       const start = Math.max(1, Math.min(this.currentPage - 2, this.totalPages - 4));
       return Array.from({ length: Math.min(5, this.totalPages) }, (_, index) => start + index);
     },
   },
   watch: {
+    /** Quay về trang 1 mỗi khi kết quả lọc thay đổi */
     filteredBooks() {
       this.currentPage = 1;
       this.$nextTick(() => this.initReveal());
@@ -315,15 +343,19 @@ export default {
     if (this.revealObserver) this.revealObserver.disconnect();
   },
   methods: {
+    /** Tra cứu tên Nhà xuất bản từ `MaNXB` */
     getPublisherName(maNxb) {
       return this.publishers.find((publisher) => publisher.MaNXB === maNxb)?.TENNXB || "";
     },
+    /** Tra cứu tên Thể loại từ `MaTheLoai` */
     getGenreName(code) {
       return this.genres.find((genre) => genre.MaTheLoai === code)?.TenTheLoai || "Chưa phân loại";
     },
+    /** Lấy nhãn hiển thị cho khoảng giá đang lọc */
     getPriceRangeName(range) {
       return ({ "under-50000": "Dưới 50.000 ₫", "50000-100000": "50.000–dưới 100.000 ₫", "100000-250000": "100.000–dưới 250.000 ₫", "250000-up": "Từ 250.000 ₫" })[range] || "Tất cả mức giá";
     },
+    /** Kiểm tra đơn giá sách có thuộc khoảng giá `range` hay không */
     matchesPriceRange(value, range) {
       if (range === "all") return true;
       const price = Number(value);
@@ -333,6 +365,7 @@ export default {
       if (range === "100000-250000") return price >= 100000 && price < 250000;
       return range === "250000-up" && price >= 250000;
     },
+    /** Khởi tạo IntersectionObserver cho hiệu ứng xuất hiện phần tử `data-reveal` */
     initReveal() {
       if (typeof IntersectionObserver === "undefined") {
         this.$el.querySelectorAll("[data-reveal]").forEach((el) => {
@@ -361,6 +394,7 @@ export default {
         }
       });
     },
+    /** Chuẩn hóa chuỗi tiếng Việt về chữ thường không dấu để tìm kiếm linh hoạt */
     normalizeSearchText(value) {
       return String(value ?? "")
         .normalize("NFD")
@@ -368,6 +402,7 @@ export default {
         .replace(/[đĐ]/g, "d")
         .toLocaleLowerCase("vi");
     },
+    /** Tải đồng thời danh sách Sách, Nhà xuất bản và Thể loại từ Backend */
     async fetchData() {
       this.loading = true;
       try {
@@ -382,6 +417,7 @@ export default {
         this.$nextTick(() => this.initReveal());
       }
     },
+    /** Làm mới riêng danh sách đầu sách */
     async fetchBooks() {
       this.loading = true;
       try {
@@ -393,12 +429,15 @@ export default {
         this.$nextTick(() => this.initReveal());
       }
     },
+    /** Xóa nhanh từ khóa tìm kiếm */
     clearSearch() { this.searchKeyword = ""; },
+    /** Chuyển trang và cuộn mượt lên đầu khu vực danh mục sách */
     goToPage(page) {
       if (page < 1 || page > this.totalPages || page === this.currentPage) return;
       this.currentPage = page;
       this.$nextTick(() => this.$el.querySelector(".catalog-section")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     },
+    /** Đặt lại toàn bộ bộ lọc và từ khóa về trạng thái mặc định */
     resetFilters() {
       this.searchKeyword = "";
       this.selectedPublisher = "all";

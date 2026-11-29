@@ -1,10 +1,22 @@
+<!--
+  =========================================================================================
+  THÔNG BÁO NỔI TOAST NEO-BRUTALISM (TOAST NOTIFICATION COMPONENT)
+  =========================================================================================
+  Vai trò:
+  - Hiển thị thông báo phản hồi tức thì (thành công `success` màu xanh lá hoặc lỗi `error` màu đỏ)
+    sau khi Thủ thư / Admin thực hiện các thao tác nghiệp vụ (duyệt phiếu mượn, giao sách,
+    nhận trả sách, lập biên bản mất sách, duyệt đền bù PayOS, thêm/sửa/xóa mềm/khôi phục sách...).
+  - Sử dụng `<Teleport to="body">` để luôn nổi ở góc dưới bên phải màn hình, không bị che khuất
+    bởi các Modal hoặc bảng dữ liệu có `overflow: hidden`.
+  =========================================================================================
+-->
 <template>
   <Teleport to="body">
     <Transition name="toast">
       <div v-if="visible" class="toast-wrapper" role="alert" aria-live="assertive">
         <div class="toast-shell">
           <div class="toast-core" :class="type === 'error' ? 'is-error' : 'is-success'">
-            <!-- Icon -->
+            <!-- Icon trạng thái (X lỗi hoặc Check thành công) -->
             <span class="toast-icon" aria-hidden="true">
               <svg v-if="type === 'error'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>
@@ -14,10 +26,10 @@
               </svg>
             </span>
 
-            <!-- Message -->
+            <!-- Message (Nội dung thông báo) -->
             <span class="toast-message">{{ message }}</span>
 
-            <!-- Close -->
+            <!-- Close (Nút đóng nhanh thông báo) -->
             <button class="toast-close" type="button" @click="visible = false" aria-label="Đóng thông báo">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M18 6 6 18M6 6l12 12"/>
@@ -42,6 +54,12 @@ export default {
     };
   },
   methods: {
+    /**
+     * Kích hoạt hiển thị thông báo Toast (được component cha gọi thông qua `this.$refs.toast.show(...)`).
+     * @param {string} message - Nội dung thông báo cần hiển thị
+     * @param {'success'|'error'} type - Loại thông báo ("success" hoặc "error")
+     * @param {number} duration - Thời gian tự động ẩn tính bằng mili-giây (mặc định 3500ms)
+     */
     show(message, type = "success", duration = 3500) {
       this.message = message;
       this.type = type;

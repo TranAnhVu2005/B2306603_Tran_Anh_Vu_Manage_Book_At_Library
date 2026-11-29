@@ -1,10 +1,17 @@
 <template>
+  <!-- =====================================================================================
+       TRANG ĐĂNG NHẬP CỔNG ĐỘC GIẢ (LOGIN VIEW - FRONTEND_USER)
+       Hỗ trợ 2 phương thức xác thực cho Độc giả (`USER`):
+       1. Đăng nhập bằng Số điện thoại + Mật khẩu (`POST /api/auth/login`).
+       2. Đăng nhập một chạm bằng Google Identity Services (`POST /api/auth/google`).
+       Giữ nguyên ảnh nền kệ sách (`background_login.jpg`) với lớp phủ gradient Tím-Vàng.
+       ===================================================================================== -->
   <div class="login-background d-flex align-items-center justify-content-center">
     <div class="container">
       <div class="row justify-content-center">
         <div class="col-md-7 col-lg-5">
           <div class="ath-card p-4 p-md-5">
-            <!-- Brand Header -->
+            <!-- Brand Header (Logo thư viện & Tiêu đề trang đăng nhập) -->
             <div class="text-center pb-3 mb-4 border-bottom" style="border-color: var(--paper-border) !important;">
               <img
                 src="@/assets/library_logo.png"
@@ -19,6 +26,7 @@
               </small>
             </div>
 
+            <!-- Form đăng nhập truyền thống bằng Số điện thoại và Mật khẩu -->
             <form @submit.prevent="handleLogin">
               <div class="mb-3">
                 <label class="small fw-bold text-dark mb-1">
@@ -49,6 +57,7 @@
                          v-model="password" 
                          placeholder="Nhập mật khẩu..." 
                          required />
+                  <!-- Nút bật/tắt hiển thị mật khẩu -->
                   <button class="btn btn-outline-secondary" type="button" @click="showPassword = !showPassword" style="border-color: var(--paper-border);">
                     <i :class="showPassword ? 'fas fa-eye-slash' : 'fas fa-eye'"></i>
                   </button>
@@ -62,8 +71,10 @@
               </button>
             </form>
 
+            <!-- Dải phân cách phương thức đăng nhập OAuth 2.0 / Google Identity Services -->
             <div class="login-divider" aria-hidden="true"><span>HOẶC</span></div>
             <div v-if="googleClientId" class="google-login-block">
+              <!-- Container để Google GSI SDK render nút "Sign in with Google" chính chủ -->
               <div ref="googleButton" class="google-button" aria-label="Đăng nhập bằng Google"></div>
               <p v-if="googleLoading" class="small text-muted text-center mt-2 mb-0" role="status">
                 Đang xác thực tài khoản Google…
@@ -76,7 +87,7 @@
               Đăng nhập Google chưa được cấu hình cho cổng độc giả.
             </p>
 
-            <!-- Register Link -->
+            <!-- Register Link (Liên kết chuyển sang trang đăng ký thẻ độc giả mới) -->
             <div class="text-center mt-4 small text-muted">
               Chưa có thẻ thư viện? 
               <router-link to="/register" class="fw-bold text-success text-decoration-none">
@@ -93,6 +104,24 @@
 </template>
 
 <script>
+/**
+ * =========================================================================================
+ * VIEW ĐĂNG NHẬP ĐỘC GIẢ (LOGIN VIEW - FRONTEND_USER)
+ * =========================================================================================
+ * Xử lý xác thực độc giả và bảo vệ ranh giới giữa 2 cổng (`frontend_user` và `frontend_manage`):
+ * 1. Đăng nhập bằng Số điện thoại + Mật khẩu (`handleLogin`):
+ *    - Lưu ý bảo mật: Hệ thống chỉ nhận Số điện thoại làm định danh đăng nhập, không nhận `MaDocGia`.
+ *    - Nếu tài khoản đăng nhập là Nhân viên/Admin (`authService.isStaffOrAdmin(res.data)`),
+ *      cổng Độc giả sẽ tự động gọi `logout()` để xóa token tại origin `3001` và chuyển hướng
+ *      trình duyệt sang Cổng Quản Lý (`VITE_MANAGE_APP_URL` / `http://localhost:3002/login`).
+ * 2. Đăng nhập bằng Google Identity Services (`loadGoogleIdentityServices`):
+ *    - Tải động script `https://accounts.google.com/gsi/client` khi có `VITE_GOOGLE_CLIENT_ID`.
+ *    - Nhận `response.credential` (Google ID Token) và gửi lên Backend (`authService.loginWithGoogle`)
+ *      để Backend xác minh chữ ký số, `iss`, `aud`, `exp`, `email_verified` rồi cấp JWT `USER`.
+ * 3. Chống Open Redirect: Kiểm tra tham số `this.$route.query.redirect` bắt buộc phải bắt đầu
+ *    bằng `"/"` và không bắt đầu bằng `"//"` trước khi điều hướng sau đăng nhập.
+ * =========================================================================================
+ */
 import ToastNotification from "../components/ToastNotification.vue";
 import authService from "../services/auth.service";
 
@@ -103,19 +132,31 @@ export default {
   },
   data() {
     return {
+      // Số điện thoại đăng nhập
       phone: "",
+      // Mật khẩu đăng nhập
       password: "",
+      // Cờ ẩn/hiện mật khẩu
       showPassword: false,
+      // Trạng thái chờ phản hồi API đăng nhập số điện thoại
       loading: false,
+      // Google OAuth Client ID đọc từ biến môi trường Vite
       googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID || "",
+      // Trạng thái chờ xác thực Google ID Token với Backend
       googleLoading: false,
+      // Thông báo lỗi khi tải hoặc xác thực Google thất bại
       googleError: "",
     };
   },
+  /** Sau khi mount: nếu đã cấu hình `VITE_GOOGLE_CLIENT_ID` thì nạp SDK Google Identity Services. */
   mounted() {
     if (this.googleClientId) this.loadGoogleIdentityServices();
   },
   methods: {
+    /**
+     * Nạp thư viện Google Identity Services (`https://accounts.google.com/gsi/client`) vào `<head>`
+     * nếu chưa có trên trang, sau đó gọi `initializeGoogleIdentityServices()`.
+     */
     loadGoogleIdentityServices() {
       if (window.google?.accounts?.id) {
         this.initializeGoogleIdentityServices();
@@ -136,9 +177,11 @@ export default {
       script.onerror = this.handleGoogleScriptError;
       document.head.appendChild(script);
     },
+    /** Ghi nhận lỗi khi không thể tải script Google GSI (do mất mạng hoặc bị trình chặn quảng cáo chặn). */
     handleGoogleScriptError() {
       this.googleError = "Không tải được dịch vụ đăng nhập Google. Vui lòng thử lại sau.";
     },
+    /** Khởi tạo cấu hình Google Client ID và vẽ nút bấm đăng nhập Google vào `this.$refs.googleButton`. */
     initializeGoogleIdentityServices() {
       const googleIdentity = window.google?.accounts?.id;
       const container = this.$refs.googleButton;
@@ -160,6 +203,10 @@ export default {
         width: Math.min(Math.max(container.clientWidth, 200), 400),
       });
     },
+    /**
+     * Callback nhận ID Token (`response.credential`) từ Google sau khi người dùng chọn tài khoản.
+     * Gửi ID Token về Backend để xác thực và thiết lập phiên đăng nhập độc giả.
+     */
     async handleGoogleCredentialResponse(response) {
       if (!response?.credential) {
         this.googleError = "Google không trả về thông tin xác thực. Vui lòng thử lại.";
@@ -181,6 +228,11 @@ export default {
         this.googleLoading = false;
       }
     },
+    /**
+     * Xử lý submit form đăng nhập bằng Số điện thoại & Mật khẩu:
+     * - Nếu tài khoản thuộc phân hệ Nhân viên/Admin -> đăng xuất khỏi cổng Độc giả và chuyển sang cổng Quản lý.
+     * - Nếu là Độc giả hợp lệ -> hiển thị Toast thành công và điều hướng về trang đích (`redirect` hoặc `/`).
+     */
     async handleLogin() {
       this.loading = true;
       try {

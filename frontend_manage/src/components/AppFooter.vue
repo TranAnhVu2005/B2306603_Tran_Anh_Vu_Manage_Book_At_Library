@@ -1,11 +1,23 @@
+<!--
+  =========================================================================================
+  CHÂN TRANG HỆ THỐNG CỔNG QUẢN LÝ (APP FOOTER COMPONENT)
+  =========================================================================================
+  Vai trò:
+  - Hiển thị thông tin nhận diện thương hiệu hệ thống quản lý thư viện, tóm tắt 4 quy định
+    nghiệp vụ cốt lõi (tối đa 3 quyển/thẻ, hạn mượn 14 ngày, khóa thẻ vào Danh sách đen khi
+    vi phạm 3 lần, và bồi hoàn theo đơn giá khi làm mất sách) cùng thông tin liên hệ.
+  - Giữ thiết kế và bố cục 3 cột đồng nhất hoàn toàn với Cổng Độc Giả (`frontend_user`).
+  =========================================================================================
+-->
 <template>
   <footer
     class="w-100 text-light py-5 mt-auto"
     style="background-color: #181614; border-top: 1px solid #292524"
   >
     <div class="container">
+      <!-- Khối nội dung chính chia 3 cột responsive (Identity - Nội quy - Liên hệ) -->
       <div class="row pb-3 mb-4" style="border-bottom: 1px solid #292524">
-        <!-- Col 1: Identity -->
+        <!-- Col 1: Identity (Logo & Thông tin tác giả đồ án CT449) -->
         <div class="col-lg-4 col-md-6 mb-4 mb-lg-0">
           <div class="d-flex align-items-center mb-3">
             <img
@@ -29,7 +41,7 @@
           </p>
         </div>
 
-        <!-- Col 2: Nội quy -->
+        <!-- Col 2: Nội quy (Tóm tắt các ràng buộc logic nghiệp vụ mượn trả) -->
         <div class="col-lg-4 col-md-6 mb-4 mb-lg-0">
           <h6
             class="text-uppercase fw-bold mb-3"
@@ -51,7 +63,7 @@
           </ul>
         </div>
 
-        <!-- Col 4: Liên hệ -->
+        <!-- Col 4: Liên hệ (Địa chỉ Trường CNTT&TT - ĐH Cần Thơ, Email, SĐT) -->
         <div class="col-lg-4 col-md-6">
           <h6
             class="text-uppercase fw-bold mb-3"
@@ -72,7 +84,7 @@
         </div>
       </div>
 
-      <!-- Copyright -->
+      <!-- Copyright (Bản quyền hệ thống ở cuối chân trang) -->
       <div
         class="d-flex flex-column flex-sm-row justify-content-between align-items-center small text-muted"
       >
@@ -83,11 +95,15 @@
 </template>
 
 <script>
+/**
+ * Component chân trang tĩnh dùng chung cho toàn bộ các trang trên Cổng Quản Lý.
+ */
 export default {
   name: "AppFooter",
 };
 </script>
 
 <style scoped>
+/* Đảm bảo chuỗi email/địa chỉ dài tự động xuống dòng trên màn hình nhỏ (320px/375px) */
 .footer-contact { overflow-wrap: anywhere; }
 </style>

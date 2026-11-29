@@ -44,7 +44,7 @@ class SachService {
         this.AuditLog = new AuditLogService(client);
     }
 
-    // Sinh mã sách tự động - Completed
+    /** Tự động sinh mã sách tiếp theo theo mẫu `SACH-000001`. */
     async generateMaSach() {
         const last = await this.Sach.find(
             { MaSach: { $regex: /^SACH-\d{6}$/ } },
@@ -61,7 +61,10 @@ class SachService {
         return `SACH-${String(nextNum).padStart(6, "0")}`;
     }
 
-    // Chuẩn hóa dữ liệu đầu vào - Completed
+    /**
+     * Lọc và ép kiểu dữ liệu đầu vào theo schema bảng `sach`.
+     * Khi tạo mới (`isCreating = true`), điền giá trị mặc định cho `HinhAnh`, `MoTa`, `NguonGoc`.
+     */
     extractData(payload, isCreating = false) {
         const data = {};
 
@@ -94,7 +97,12 @@ class SachService {
         return data;
     }
 
-    // Thêm sách mới - Completed
+    /**
+     * Thêm đầu sách mới vào kho:
+     *   - Kiểm tra bắt buộc Tên sách, Đơn giá (>= 0), Số quyển (>= 0), NXB, Thể loại, Tác giả.
+     *   - Xác minh khóa ngoại `MaNXB` (nhaxuatban) và `MaTheLoai` (theloai) phải tồn tại.
+     *   - Tự sinh `MaSach`, gán `deleted = false` và ghi nhật ký `BOOK_CREATED`.
+     */
     async create(payload, actor = {}) {
         const data = this.extractData(payload, true);
 
@@ -134,7 +142,12 @@ class SachService {
         return await this.findById(result.insertedId);
     }
 
-    // Tìm kiếm sách, bộ lọc và sắp xếp - Completed
+    /**
+     * Tìm kiếm & lọc danh sách sách:
+     *   - Mặc định ẩn sách đã xóa mềm (`deleted: { $ne: true }`); nếu `includeDeleted === "true"`
+     *     (chỉ Admin được gọi từ controller) thì trả sách đã xóa mềm kèm metadata xóa.
+     *   - Hỗ trợ lọc theo `tenSach`, `tacGia`, `maNxb`, `maTheLoai`, `availableOnly` (`SoQuyen > 0`) và `search`.
+     */
     async find(filter = {}) {
         const includeDeleted = filter.includeDeleted === "true";
         const query = includeDeleted ? { deleted: true } : { deleted: { $ne: true } };
@@ -181,7 +194,10 @@ class SachService {
         return this.Sach.findOne(query, { projection: { _id: 1, HinhAnhPublicId: 1 } });
     }
 
-    // Cập nhật thông tin sách - Completed
+    /**
+     * Cập nhật thông tin sách (khóa `MaSach` không được sửa).
+     * Đối chiếu giá trị cũ/mới để ghi vết từng trường thay đổi vào nhật ký `BOOK_UPDATED`.
+     */
     async update(id, payload, actor = {}) {
         const data = this.extractData(payload, false);
         delete data.MaSach; // Không sửa MaSach
@@ -235,7 +251,11 @@ class SachService {
         return result ? this.findById(id) : null;
     }
 
-    // Xóa sách có ràng buộc không xóa nếu sách đang có người mượn - Completed
+    /**
+     * Xóa mềm sách (`deleted: true`, `DeletedAt`, `DeletedBy`) để giữ nguyên lịch sử mượn.
+     * Từ chối xóa nếu sách đang có phiếu ở trạng thái `DangMuon`, `ChoDuyet` hoặc `ChoNhan`.
+     * Ghi nhật ký `BOOK_SOFT_DELETED`.
+     */
     async delete(id, actor = {}) {
         let filter = {};
         if (ObjectId.isValid(id)) {
@@ -271,6 +291,7 @@ class SachService {
         return { MaSach: current.MaSach };
     }
 
+    /** ADMIN khôi phục sách đã xóa mềm về danh mục hoạt động (`deleted: false`) và ghi nhật ký `BOOK_RESTORED`. */
     async restore(id, actor = {}) {
         const filter = ObjectId.isValid(id)
             ? { $or: [{ _id: new ObjectId(id) }, { MaSach: id }], deleted: true }

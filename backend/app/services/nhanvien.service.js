@@ -35,7 +35,7 @@ class NhanVienService {
         this.TheoDoi = client.db().collection("theodoimuonsach");
     }
 
-    // Tự động sinh mã số nhân viên, tương tự như độc giả - Completed
+    /** Tự động sinh mã nhân viên tiếp theo theo định dạng `NV-0001`. */
     async generateMSNV() {
         const last = await this.NhanVien.find(
             { MSNV: { $regex: /^NV-\d{4}$/ } },
@@ -113,6 +113,10 @@ class NhanVienService {
         return await this.findById(result.insertedId);
     }
 
+    /**
+     * Tạo tài khoản nhân viên `STAFF` chính thức từ hồ sơ ứng tuyển đã được ADMIN duyệt.
+     * Lưu `MaYeuCauDangKy` (unique sparse index) để đảm bảo mỗi hồ sơ chỉ tạo tối đa 1 tài khoản.
+     */
     async createFromApprovedRequest(request) {
         const existing = await this.NhanVien.findOne({ MaYeuCauDangKy: String(request._id) }, { projection: { _id: 1 } });
         if (existing) return this.findById(existing._id);
@@ -182,7 +186,10 @@ class NhanVienService {
         return this.NhanVien.findOne({ ...query, deleted: { $ne: true } }, { projection: { _id: 1, AnhDaiDienPublicId: 1 } });
     }
 
-    //Xác thực đăng nhập cho nhân viên thủ thư/ quản trị viên - Completed
+    /**
+     * Xác thực đăng nhập cho nhân viên (`STAFF` hoặc `ADMIN`) bằng SĐT + Mật khẩu Bcrypt.
+     * Trả về `{ staff, status: "authenticated" | "locked" | "invalid" }`.
+     */
     async loginWithStatus(phone, password) {
         const accountPhone = String(phone || "").trim();
         if (!/^\+?[0-9]{9,15}$/.test(accountPhone)) return { staff: null, status: "invalid" };
@@ -197,6 +204,11 @@ class NhanVienService {
         return { staff, status: "authenticated" };
     }
 
+    /**
+     * ADMIN khóa (`Khoa`) hoặc mở khóa (`HoatDong`) tài khoản của thủ thư (`STAFF`).
+     * Chặn tự khóa chính mình hoặc khóa tài khoản `ADMIN`. Khi khóa sẽ tăng `PhienBanToken`
+     * để thu hồi ngay JWT hiện hành của thủ thư đó.
+     */
     async setAccountStatus(id, status, actor = {}) {
         const target = await this.findById(id);
         if (!target) {
@@ -245,7 +257,10 @@ class NhanVienService {
         return this.findById(target._id.toString());
     }
 
-    // Cập nhật thông tin nhân viên - Completed
+    /**
+     * Nhân viên tự cập nhật hồ sơ cá nhân: chỉ cho phép sửa `HoTenNV`, `SoDienThoai`, `DiaChi`,
+     * `AnhDaiDien`, `AnhDaiDienPublicId`; tuyệt đối không cho đổi `MSNV`, `ChucVu` hay `MatKhau`.
+     */
     async update(id, payload) {
         const editableFields = ["HoTenNV", "SoDienThoai", "DiaChi", "AnhDaiDien", "AnhDaiDienPublicId"];
         const editablePayload = Object.fromEntries(
@@ -302,7 +317,10 @@ class NhanVienService {
         return result ? this.findById(id) : null;
     }
 
-    // Xóa nhân viên, quản trị viên duy nhất của hệ thống không được xóa
+    /**
+     * Xóa mềm tài khoản nhân viên (`STAFF`): từ chối nếu là `ADMIN`, tự xóa chính mình,
+     * hoặc nhân viên đang phụ trách phiếu `ChoNhan` / `DangMuon`. Tăng `PhienBanToken` khi xóa.
+     */
     async delete(id, actorCode) {
         let filter = {};
         if (ObjectId.isValid(id)) {
@@ -342,6 +360,7 @@ class NhanVienService {
             : null;
     }
 
+    /** ADMIN khôi phục tài khoản nhân viên `STAFF` đã xóa mềm. */
     async restore(id) {
         let filter = {};
         if (ObjectId.isValid(id)) filter = { $or: [{ _id: new ObjectId(id) }, { MSNV: id }] };

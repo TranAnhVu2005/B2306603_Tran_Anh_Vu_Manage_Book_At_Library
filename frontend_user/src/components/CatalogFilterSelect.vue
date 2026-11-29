@@ -1,5 +1,12 @@
 <template>
+  <!-- =====================================================================================
+       DROPDOWN BỘ LỌC DANH MỤC TÙY CHỈNH (CATALOG FILTER SELECT)
+       Thay thế thẻ `<select>` mặc định của trình duyệt bằng listbox Neo-brutalism có hỗ trợ
+       đầy đủ Accessibility (ARIA listbox/option) và điều hướng bàn phím (Mũi tên Lên/Xuống,
+       Home, End, Escape). Dùng cho bộ lọc Tình trạng kho, Thể loại và Nhà xuất bản ở HomeView.
+       ===================================================================================== -->
   <div ref="root" class="filter-picker" @focusout="handleFocusOut">
+    <!-- Nút bấm mở menu lựa chọn -->
     <button
       ref="trigger"
       class="catalog-filter-select filter-picker-trigger"
@@ -16,6 +23,7 @@
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>
     </button>
 
+    <!-- Danh sách các tùy chọn xổ xuống (Listbox) -->
     <div
       v-if="isOpen"
       class="filter-picker-menu"
@@ -45,11 +53,23 @@
 </template>
 
 <script>
+/**
+ * =========================================================================================
+ * COMPONENT BỘ LỌC DROPDOWN NEO-BRUTALISM (CATALOG FILTER SELECT)
+ * =========================================================================================
+ * Hỗ trợ `v-model` thông qua cặp prop `modelValue` và sự kiện `update:modelValue`.
+ * Tự động đóng menu khi người dùng click ra ngoài (`pointerdown`) hoặc di chuyển tiêu điểm
+ * bàn phím (`focusout`) ra khỏi component.
+ * =========================================================================================
+ */
 export default {
   name: "CatalogFilterSelect",
   props: {
+    /** Giá trị đang được chọn (liên kết 2 chiều với `v-model`). */
     modelValue: { type: String, default: "all" },
+    /** Mảng các tùy chọn có cấu trúc `[{ value: string, label: string }]`. */
     options: { type: Array, default: () => [] },
+    /** Nhãn mô tả ngữ nghĩa cho trình đọc màn hình (Screen Reader). */
     ariaLabel: { type: String, required: true },
   },
   emits: ["update:modelValue"],
@@ -57,21 +77,26 @@ export default {
     return { isOpen: false, activeIndex: 0, optionRefs: [] };
   },
   computed: {
+    /** Tìm nhãn (`label`) tương ứng với `modelValue` hiện tại để hiển thị trên nút bấm. */
     selectedLabel() {
       return this.options.find((option) => option.value === this.modelValue)?.label || this.options[0]?.label || "Chọn";
     },
   },
+  /** Lắng nghe sự kiện nhấn chuột bên ngoài để tự đóng dropdown. */
   mounted() {
     document.addEventListener("pointerdown", this.handleOutsidePointer);
   },
+  /** Gỡ bỏ sự kiện `pointerdown` khi component bị hủy. */
   beforeUnmount() {
     document.removeEventListener("pointerdown", this.handleOutsidePointer);
   },
   methods: {
+    /** Đảo trạng thái đóng/mở menu. */
     toggleMenu() {
       if (this.isOpen) this.closeMenu(true);
       else this.openMenu();
     },
+    /** Mở menu và tự động đưa focus bàn phím tới vị trí tùy chọn đang được chọn. */
     openMenu() {
       if (this.isOpen || !this.options.length) return;
       this.isOpen = true;
@@ -79,29 +104,36 @@ export default {
       this.activeIndex = selectedIndex < 0 ? 0 : selectedIndex;
       this.$nextTick(() => this.optionRefs[this.activeIndex]?.focus());
     },
+    /** Đóng menu; nếu `returnFocus = true` thì trả focus về nút trigger. */
     closeMenu(returnFocus = false) {
       this.isOpen = false;
       if (returnFocus) this.$nextTick(() => this.$refs.trigger?.focus());
     },
+    /** Chọn một giá trị mới, phát sự kiện cập nhật `v-model` và đóng menu. */
     chooseOption(value) {
       this.$emit("update:modelValue", value);
       this.closeMenu(true);
     },
+    /** Lưu tham chiếu DOM của từng nút option để phục vụ điều hướng bằng phím mũi tên. */
     setOptionRef(element, index) {
       if (element) this.optionRefs[index] = element;
     },
+    /** Đưa focus bàn phím tới option ở chỉ số `index`. */
     focusOption(index) {
       if (!this.options.length) return;
       this.activeIndex = Math.max(0, Math.min(index, this.options.length - 1));
       this.$nextTick(() => this.optionRefs[this.activeIndex]?.focus());
     },
+    /** Di chuyển focus lên/xuống theo vòng tròn (`direction = 1` hoặc `-1`). */
     moveActiveOption(direction) {
       const nextIndex = (this.activeIndex + direction + this.options.length) % this.options.length;
       this.focusOption(nextIndex);
     },
+    /** Đóng menu khi người dùng click ra ngoài vùng `root`. */
     handleOutsidePointer(event) {
       if (this.isOpen && !this.$refs.root?.contains(event.target)) this.closeMenu();
     },
+    /** Đóng menu khi focus bàn phím (Tab) rời khỏi toàn bộ component. */
     handleFocusOut(event) {
       if (this.isOpen && !this.$refs.root?.contains(event.relatedTarget)) this.closeMenu();
     },

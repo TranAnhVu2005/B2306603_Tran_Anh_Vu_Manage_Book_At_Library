@@ -1,3 +1,14 @@
+<!--
+  =========================================================================================
+  COMPONENT HIỂN THỊ TÀI NGUYÊN KHÔNG TỒN TẠI (RESOURCE NOT FOUND - 404 CARD)
+  =========================================================================================
+  Vai trò:
+  - Tái sử dụng để hiển thị thông báo lỗi 404 thân thiện khi nhân viên truy cập vào một
+    mã sách không tồn tại (hoặc đã bị xóa mềm) trên `ManagerBookDetail.vue`, hoặc khi truy cập
+    đường dẫn URL không hợp lệ trên `NotFound.vue`.
+  - Cung cấp 2 nút điều hướng nhanh về trang Tra cứu sách (`/catalog`) và Cổng nhân viên (`/login`).
+  =========================================================================================
+-->
 <template>
   <section class="resource-404" role="status" aria-labelledby="resource-404-title">
     <div class="vg-core resource-404-card">
@@ -5,6 +16,7 @@
       <strong class="resource-404-code" aria-hidden="true">404</strong>
       <h1 id="resource-404-title">{{ title }}</h1>
       <p>{{ message }}</p>
+      <!-- Các nút điều hướng quay lại luồng làm việc chính trên Cổng Quản Lý -->
       <div class="resource-404-actions">
         <router-link to="/catalog" class="ath-btn-primary text-decoration-none">Tra cứu sách</router-link>
         <router-link to="/login" class="ath-btn-outline text-decoration-none">Về cổng nhân viên</router-link>
@@ -16,6 +28,11 @@
 <script>
 export default {
   name: "ResourceNotFound",
+  /**
+   * Props tùy biến tiêu đề và thông điệp lỗi:
+   * - `title`: Tiêu đề chính (mặc định "Không tìm thấy sách").
+   * - `message`: Mô tả chi tiết nguyên nhân không tìm thấy tài nguyên.
+   */
   props: {
     title: { type: String, default: "Không tìm thấy sách" },
     message: { type: String, default: "Ấn phẩm có thể không tồn tại hoặc đã được gỡ khỏi danh mục." },

@@ -1,7 +1,18 @@
 <template>
+  <!-- =====================================================================================
+       TRANG CHI TIẾT ĐẦU SÁCH (BOOK DETAIL VIEW - FRONTEND_USER)
+       Hiển thị đầy đủ thông tin một ấn phẩm theo mã sách (`:id` trên URL `/books/:id`):
+       - Nút điều hướng quay lại trang danh mục (`/`).
+       - Trạng thái Loading / Không tìm thấy sách (`ResourceNotFound`) / Lỗi kết nối.
+       - Lưới thông tin 2 cột (`book-detail-grid`):
+         + Cột trái: Khung ảnh bìa sách hiệu ứng gáy sách 3D (`cover-spine`) + Huy hiệu tồn kho (`SoQuyen`).
+         + Cột phải: Mã sách, Tên sách, Tác giả, Bảng thông số kỹ thuật (Nhà xuất bản, Thể loại,
+           Năm xuất bản, Đơn giá đền bù bảo lưu), Tóm tắt nội dung (`MoTa`) và nút "Đăng ký mượn cuốn này".
+       - Tích hợp `BorrowModal` để gửi yêu cầu mượn trực tuyến và `ToastNotification` báo kết quả.
+       ===================================================================================== -->
   <div class="vg-page">
     <div>
-      <!-- Back button -->
+      <!-- Back button (Nút quay về trang chủ danh mục sách) -->
       <div class="mb-4 reveal" data-reveal>
         <router-link to="/" class="ath-btn-outline text-decoration-none">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 12H5M12 5l-7 7 7 7"/></svg>
@@ -9,21 +20,23 @@
         </router-link>
       </div>
 
-      <!-- Loading -->
+      <!-- Loading (Trạng thái đang tải dữ liệu sách từ Backend) -->
       <div v-if="loading" class="state-center reveal" data-reveal>
         <div class="vg-spinner"></div>
         <p class="state-text">Đang tải thông tin sách...</p>
       </div>
 
+      <!-- Hiển thị thẻ 404 khi mã sách không tồn tại hoặc đã bị xóa mềm -->
       <ResourceNotFound v-else-if="notFound" title="Không tìm thấy cuốn sách này"
         message="Mã sách không tồn tại hoặc ấn phẩm đã được gỡ khỏi danh mục." />
+      <!-- Hiển thị thông báo lỗi mạng và nút thử tải lại -->
       <div v-else-if="loadError" class="vg-shell reveal" role="alert" style="max-width: 640px; margin: 4rem auto; text-align: center;">
         <div class="vg-core empty-state"><h2 class="empty-title">Không thể tải thông tin sách</h2><p class="empty-sub">{{ loadError }}</p><button class="ath-btn-primary" type="button" @click="fetchData">Thử tải lại</button></div>
       </div>
 
-      <!-- Book detail -->
+      <!-- Book detail (Nội dung chi tiết sách khi tải thành công) -->
       <div v-else class="book-detail-grid">
-        <!-- ===== LEFT: Cover ===== -->
+        <!-- ===== LEFT: Cover (Cột trái: Ảnh bìa sách & Trạng thái tồn kho) ===== -->
         <div class="cover-col reveal" data-reveal>
           <div class="cover-shell">
             <div class="cover-core">
@@ -33,12 +46,12 @@
                 class="cover-img"
                 @error="onImageError"
               />
-              <!-- Spine -->
+              <!-- Spine (Hiệu ứng gáy sách đổ bóng) -->
               <span class="cover-spine" aria-hidden="true"></span>
             </div>
           </div>
 
-          <!-- Status below cover -->
+          <!-- Status below cover (Huy hiệu báo còn sách hay tạm hết trong kho) -->
           <div class="cover-status-wrap">
             <span
               v-if="book.SoQuyen > 0"
@@ -54,9 +67,9 @@
           </div>
         </div>
 
-        <!-- ===== RIGHT: Meta ===== -->
+        <!-- ===== RIGHT: Meta (Cột phải: Thông tin học thuật, Tóm tắt & Nút đăng ký mượn) ===== -->
         <div class="meta-col">
-          <!-- Eyebrow code -->
+          <!-- Eyebrow code (Nhãn mã định danh sách) -->
           <div class="reveal" data-reveal>
             <span class="eyebrow">
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
@@ -64,15 +77,15 @@
             </span>
           </div>
 
-          <!-- Title -->
+          <!-- Title (Tên đầy đủ của đầu sách) -->
           <h1 class="book-title reveal reveal-d1" data-reveal>{{ book.TenSach }}</h1>
 
-          <!-- Author -->
+          <!-- Author (Tên tác giả) -->
           <p class="book-author reveal reveal-d2" data-reveal>
             Tác giả: <em>{{ book.TacGia }}</em>
           </p>
 
-          <!-- Spec grid -->
+          <!-- Spec grid (Lưới thông số xuất bản: NXB, Thể loại, Năm XB, Đơn giá bảo lưu) -->
           <div class="spec-shell reveal reveal-d2" data-reveal>
             <div class="spec-core">
               <dl class="spec-grid">
@@ -96,7 +109,7 @@
             </div>
           </div>
 
-          <!-- Description -->
+          <!-- Description (Tóm tắt nội dung cuốn sách) -->
           <div class="book-desc reveal reveal-d3" data-reveal>
             <h2 class="desc-heading">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -105,7 +118,7 @@
             <p class="desc-text">{{ book.MoTa || 'Hiện chưa có tóm tắt chi tiết cho cuốn sách này.' }}</p>
           </div>
 
-          <!-- CTA -->
+          <!-- CTA (Khu vực nút bấm Đăng ký mượn sách và ghi chú thời hạn 3 ngày nhận / 14 ngày mượn) -->
           <div class="cta-row reveal reveal-d4" data-reveal>
             <button
               v-if="book.SoQuyen > 0"
@@ -134,13 +147,29 @@
       </div>
     </div>
 
-    <!-- Borrow Modal -->
+    <!-- Borrow Modal (Modal xác nhận thông tin đăng ký mượn) -->
     <BorrowModal :show="showBorrowModal" :book="book" @close="showBorrowModal = false" @confirm="submitBorrowRequest" />
+    <!-- Toast hiển thị thông báo kết quả thao tác -->
     <ToastNotification ref="toast" />
   </div>
 </template>
 
 <script>
+/**
+ * =========================================================================================
+ * VIEW CHI TIẾT SÁCH (BOOK DETAIL VIEW - FRONTEND_USER)
+ * =========================================================================================
+ * Luồng hoạt động chính:
+ * 1. Nhận tham số `:id` (`MaSach` hoặc `_id`) từ Vue Router (`this.$route.params.id`).
+ * 2. Gọi `sachService.get(id)` để lấy thông tin sách, kết hợp `Promise.allSettled` tải danh mục
+ *    Nhà xuất bản (`nxbService.getAll`) và Thể loại (`theloaiService.getAll`) để ánh xạ tên hiển thị.
+ * 3. Trước khi mở `BorrowModal` (`handleOpenBorrow`), gọi `authService.fetchMe()` để kiểm tra
+ *    trạng thái thẻ độc giả theo thời gian thực từ Server: chặn ngay nếu thẻ đang bị `Khoa`
+ *    hoặc nằm trong `DanhSachDen` (3 lần vi phạm).
+ * 4. Theo dõi watcher `"$route.params.id"` để tự động tải lại dữ liệu khi độc giả bấm chọn một
+ *    cuốn sách gợi ý khác từ khung chat Trợ lý AI (`LibraryChatbox`) ngay trên trang chi tiết.
+ * =========================================================================================
+ */
 import BorrowModal from "../components/BorrowModal.vue";
 import ToastNotification from "../components/ToastNotification.vue";
 import ResourceNotFound from "../components/ResourceNotFound.vue";
@@ -155,44 +184,62 @@ export default {
   components: { BorrowModal, ToastNotification, ResourceNotFound },
   data() {
     return {
+      // Đối tượng dữ liệu chi tiết đầu sách hiện tại
       book: null,
+      // Danh sách Nhà xuất bản để tra cứu tên NXB từ MaNXB
       publishers: [],
+      // Danh sách Thể loại để tra cứu tên thể loại từ MaTheLoai
       genres: [],
+      // Cờ trạng thái đang tải dữ liệu
       loading: false,
+      // Cờ đánh dấu lỗi 404 khi sách không tồn tại hoặc đã bị xóa mềm
       notFound: false,
+      // Chuỗi thông báo lỗi mạng/máy chủ
       loadError: "",
+      // Cờ điều khiển đóng/mở modal xác nhận mượn sách
       showBorrowModal: false,
+      // Cờ khóa nút mượn trong lúc đang gọi API fetchMe() kiểm tra trạng thái thẻ
       checkingBorrowStatus: false,
+      // Ảnh bìa mặc định khi sách chưa có ảnh hoặc URL ảnh bị lỗi
       defaultCover: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600&auto=format&fit=crop&q=80",
+      // Đối tượng IntersectionObserver phục vụ hiệu ứng xuất hiện mượt mà (scroll reveal)
       revealObserver: null,
     };
   },
   computed: {
+    /** Chuẩn hóa đường dẫn ảnh bìa sách (ưu tiên HTTPS Cloudinary, hỗ trợ `/uploads/`, fallback về `defaultCover`). */
     coverUrl() {
       const path = this.book?.HinhAnh || "";
       if (/^https:\/\//i.test(path)) return path;
       if (path.startsWith("/uploads/")) return `${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}${path}`;
       return this.defaultCover;
     },
+    /** Tra cứu tên Nhà xuất bản (`TENNXB`) từ mã `book.MaNXB`. */
     publisherName() {
       if (!this.book || !this.book.MaNXB) return "—";
       const p = this.publishers.find(n => n.MaNXB === this.book.MaNXB);
       return p ? p.TENNXB : this.book.MaNXB;
     },
+    /** Tra cứu tên Thể loại (`TenTheLoai`) từ mã `book.MaTheLoai`. */
     genreName() {
       const genre = this.genres.find(item => item.MaTheLoai === this.book?.MaTheLoai);
       return genre?.TenTheLoai || "Chưa phân loại";
     },
   },
   watch: {
+    /** Khi tham số `:id` trên URL thay đổi (ví dụ bấm link sách gợi ý trong AI Chatbox), tải lại dữ liệu sách mới. */
     "$route.params.id"() {
       this.fetchData();
     },
   },
+  /** Tải thông tin sách ngay khi component được khởi tạo. */
   created() { this.fetchData(); },
+  /** Kích hoạt hiệu ứng scroll reveal sau khi DOM đã render. */
   mounted() { this.initReveal(); },
+  /** Ngắt kết nối IntersectionObserver trước khi hủy component để tránh rò rỉ bộ nhớ. */
   beforeUnmount() { if (this.revealObserver) this.revealObserver.disconnect(); },
   methods: {
+    /** Khởi tạo IntersectionObserver để gắn class `is-visible` cho các phần tử có thuộc tính `[data-reveal]`. */
     initReveal() {
       if (this.revealObserver) this.revealObserver.disconnect();
       this.revealObserver = new IntersectionObserver(
@@ -201,6 +248,10 @@ export default {
       );
       this.$el.querySelectorAll("[data-reveal]").forEach(el => this.revealObserver.observe(el));
     },
+    /**
+     * Tải dữ liệu chi tiết sách, danh mục NXB và Thể loại từ Backend.
+     * Nếu API sách trả về HTTP 404 -> bật cờ `notFound = true` để hiển thị component `ResourceNotFound`.
+     */
     async fetchData() {
       this.loading = true;
       this.book = null;
@@ -221,11 +272,19 @@ export default {
         this.$nextTick(() => this.initReveal());
       }
     },
+    /** Định dạng đơn giá sách theo chuẩn tiền tệ Việt Nam (`vi-VN`, đơn vị `₫`). */
     formatCurrency(val) {
       if (!val) return "0 ₫";
       return Number(val).toLocaleString("vi-VN") + " ₫";
     },
+    /** Thay thế bằng ảnh bìa mặc định nếu ảnh bìa chính bị lỗi tải. */
     onImageError(e) { e.target.src = this.defaultCover; },
+    /**
+     * Xử lý khi độc giả bấm nút "Đăng ký mượn cuốn này":
+     * 1. Nếu chưa đăng nhập -> chuyển hướng sang `/login?redirect=...`.
+     * 2. Gọi `authService.fetchMe()` để đồng bộ trạng thái thẻ mới nhất từ Server.
+     * 3. Kiểm tra thẻ không nằm trong `DanhSachDen` hay bị `Khoa`, nếu hợp lệ mới mở `BorrowModal`.
+     */
     async handleOpenBorrow() {
       let u = authService.getUser();
       if (!u) { this.$router.push(`/login?redirect=${this.$route.fullPath}`); return; }
@@ -255,6 +314,10 @@ export default {
       }
       this.showBorrowModal = true;
     },
+    /**
+     * Gửi yêu cầu đăng ký mượn sách (`theoDoiService.dangKyMuon`) khi độc giả xác nhận trong `BorrowModal`.
+     * Sau khi thành công: đóng Modal, hiển thị Toast thông báo và gọi `fetchData()` để cập nhật lại tồn kho.
+     */
     async submitBorrowRequest(payload) {
       if (!authService.isLoggedIn()) { this.$router.push(`/login?redirect=${this.$route.fullPath}`); return; }
       try {

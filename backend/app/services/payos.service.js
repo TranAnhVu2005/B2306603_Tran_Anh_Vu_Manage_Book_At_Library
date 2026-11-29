@@ -1,3 +1,17 @@
+/**
+ * =========================================================================================
+ * SERVICE: ĐỀN BÙ MẤT SÁCH QUA PAYOS & TRỰC TIẾP TẠI QUẦY (PayosService)
+ * =========================================================================================
+ * Collection MongoDB: "giaodichboithuong", "theodoimuonsach", "sach", "docgia", "nhanvien".
+ *
+ * Nghiệp vụ hỗ trợ 2 phương thức đền bù khi độc giả báo mất sách:
+ *   1) "PayOS": Tạo link thanh toán + mã VietQR qua API PayOS (`api-merchant.payos.vn`),
+ *      độc giả chuyển khoản online -> xác minh qua Webhook (HMAC-SHA256) / Polling / Sync
+ *      -> chuyển sang `ChoDuyet` để Thủ thư / Admin duyệt.
+ *   2) "TrucTiep": Độc giả đăng ký đền bù trực tiếp bằng tiền mặt tại quầy thư viện,
+ *      tạo biên nhận `ChoDuyet` để Thủ thư / Admin duyệt khi thu đủ tiền.
+ * =========================================================================================
+ */
 const crypto = require("crypto");
 const { ObjectId } = require("mongodb");
 const config = require("../config");
@@ -5,6 +19,7 @@ const AuditLogService = require("./audit-log.service");
 const ThongBaoService = require("./thongbao.service");
 const TheoDoiMuonSachService = require("./theodoimuonsach.service");
 
+/** Endpoint API tạo và tra cứu link thanh toán của PayOS v2. */
 const PAYOS_API_BASE = "https://api-merchant.payos.vn/v2/payment-requests";
 
 const transactionPublicFields = {
@@ -57,6 +72,10 @@ function getReaderAppOrigin() {
     return (origins[0] || "http://localhost:3001").replace(/\/+$/, "");
 }
 
+/**
+ * Tạo chữ ký HMAC-SHA256 khi gọi API tạo payment link PayOS.
+ * PayOS yêu cầu nối đúng thứ tự alphabet: amount, cancelUrl, description, orderCode, returnUrl.
+ */
 function signPaymentRequest({ amount, cancelUrl, description, orderCode, returnUrl }, checksumKey) {
     const raw = `amount=${amount}&cancelUrl=${cancelUrl}&description=${description}&orderCode=${orderCode}&returnUrl=${returnUrl}`;
     return crypto.createHmac("sha256", checksumKey).update(raw).digest("hex");
@@ -89,6 +108,10 @@ function convertObjToQueryStr(object) {
         .join("&");
 }
 
+/**
+ * Xác minh chữ ký Webhook từ máy chủ PayOS bằng `crypto.timingSafeEqual` (chống timing attack).
+ * Chỉ chấp nhận webhook nếu chữ ký HMAC-SHA256 khớp với `PAYOS_CHECKSUM_KEY`.
+ */
 function verifyWebhookSignature(webhookBody, checksumKey) {
     if (!webhookBody || typeof webhookBody !== "object" || !webhookBody.data || !webhookBody.signature) {
         return false;
@@ -205,6 +228,11 @@ class PayosService {
         return result.data;
     }
 
+    /**
+     * Đồng bộ trạng thái thanh toán thực tế từ máy chủ PayOS (nếu giao dịch đang dùng PayOS và chưa PAID).
+     * Khi PayOS báo "PAID", tự động bật `XacMinhTuDong = true`, chuyển `TrangThaiDuyet` sang `ChoDuyet`
+     * và gửi thông báo cho toàn bộ Thủ thư / Quản trị viên.
+     */
     async syncTransactionWithPayos(tx) {
         if (!tx || tx.PhuongThucDenBu === "TrucTiep" || !tx.OrderCode || tx.TrangThaiPayOS === "PAID") return tx;
 
@@ -255,6 +283,13 @@ class PayosService {
         }
     }
 
+    /**
+     * Độc giả báo mất sách & khởi tạo giao dịch đền bù (PayOS hoặc Trả trực tiếp tại quầy):
+     *   - Nếu phiếu đang `DangMuon`, tự động gọi `BorrowService.baoMatDocGia()` để chuyển sang `MatSach`.
+     *   - Nếu đã có giao dịch chưa duyệt cùng phương thức (và không ép tạo mới `forceNew`), trả lại giao dịch đó.
+     *   - Nếu `TrucTiep`: tạo biên nhận trạng thái `ChoDuyet`, thông báo quầy thư viện & ghi AuditLog.
+     *   - Nếu `PayOS`: gọi PayOS API tạo CheckoutUrl + VietQrImageUrl và lưu trạng thái `ChoChuyenKhoan`.
+     */
     async reportLostAndCreatePayment(borrowId, maDocGia, payload = {}) {
         if (!ObjectId.isValid(borrowId)) {
             const err = new Error("Mã phiếu mượn không hợp lệ.");
@@ -508,6 +543,11 @@ class PayosService {
         return await this.syncTransactionWithPayos(tx);
     }
 
+    /**
+     * Độc giả bấm "Tôi đã chuyển khoản — Gửi chờ duyệt":
+     * Đồng bộ lại trạng thái PayOS (nếu đã PAID thì ghi nhận `XacMinhTuDong`), chuyển `TrangThaiDuyet`
+     * sang `ChoDuyet`, cập nhật ghi chú phiếu mượn, ghi AuditLog và thông báo cho Thủ thư / Admin.
+     */
     async confirmTransferByReader(borrowId, maDocGia, payload = {}) {
         if (!ObjectId.isValid(borrowId)) {
             const err = new Error("Mã phiếu mượn không hợp lệ.");
@@ -638,6 +678,11 @@ class PayosService {
         return await this.findById(synced._id);
     }
 
+    /**
+     * Xử lý Webhook tự động từ PayOS khi người dùng hoàn tất chuyển khoản VietQR.
+     * Kiểm tra chữ ký bảo mật -> cập nhật `TrangThaiPayOS = "PAID"`, `TrangThaiDuyet = "ChoDuyet"`
+     * và gửi thông báo cho Thủ thư / Admin vào duyệt.
+     */
     async handleWebhook(webhookBody) {
         const { checksumKey } = getPayosCredentials();
         if (!verifyWebhookSignature(webhookBody, checksumKey)) {
@@ -728,6 +773,11 @@ class PayosService {
         return list;
     }
 
+    /**
+     * Thủ thư / Quản trị viên duyệt hoàn tất khoản đền bù (cho cả PayOS và Trả trực tiếp tại quầy).
+     * Cập nhật `TrangThaiDuyet = "DaDuyet"`, ghi AuditLog `PAYOS_COMPENSATION_APPROVED`
+     * và gửi thông báo xác nhận hoàn tất nghĩa vụ bồi hoàn cho Độc giả.
+     */
     async approveTransaction(id, staffUser) {
         if (!ObjectId.isValid(id)) {
             const err = new Error("Mã giao dịch đền bù không hợp lệ.");
@@ -811,6 +861,11 @@ class PayosService {
         return await this.findById(tx._id);
     }
 
+    /**
+     * Thủ thư / Quản trị viên từ chối giao dịch đền bù kèm lý do bắt buộc (`lyDo`).
+     * Chuyển `TrangThaiDuyet = "TuChoi"`, ghi AuditLog `PAYOS_COMPENSATION_REJECTED`
+     * và thông báo cho Độc giả để chọn lại phương thức hoặc kiểm tra lại giao dịch.
+     */
     async rejectTransaction(id, staffUser, lyDo) {
         const cleanReason = String(lyDo || "").trim();
         if (!cleanReason || cleanReason.length > 500) {

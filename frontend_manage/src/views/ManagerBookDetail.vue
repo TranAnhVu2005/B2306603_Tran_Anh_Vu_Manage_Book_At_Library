@@ -1,7 +1,19 @@
+<!--
+  =========================================================================================
+  MÀN HÌNH CHI TIẾT ĐẦU SÁCH NỘI BỘ (MANAGER BOOK DETAIL VIEW - FRONTEND MANAGE)
+  =========================================================================================
+  Vai trò:
+  - Hiển thị toàn bộ thông tin chi tiết của một đầu sách (`/catalog/books/:id`) ngay bên trong
+    Cổng Quản Lý (cổng 3002) để Thủ thư và Quản trị viên tra cứu nhanh mã sách `MaSach`,
+    tồn kho `SoQuyen`, đơn giá đền bù `DonGia`, Nhà xuất bản, Thể loại và Tóm tắt nội dung `MoTa`.
+  - Đảm bảo nguyên tắc kiến trúc tách 2 cổng: tra cứu sách của nhân viên chạy hoàn toàn nội bộ
+    trên cổng quản lý, không chứa nút "Đăng ký mượn cá nhân" của độc giả.
+  =========================================================================================
+-->
 <template>
   <div class="vg-page">
     <div>
-      <!-- Back button -->
+      <!-- Back button (Nút quay lại trang danh mục tra cứu nội bộ /catalog) -->
       <div class="mb-4 reveal" data-reveal>
         <router-link to="/catalog" class="ath-btn-outline text-decoration-none">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 12H5M12 5l-7 7 7 7"/></svg>
@@ -9,21 +21,23 @@
         </router-link>
       </div>
 
-      <!-- Loading -->
+      <!-- Loading (Trạng thái đang tải dữ liệu sách từ API) -->
       <div v-if="loading" class="state-center reveal" data-reveal>
         <div class="vg-spinner"></div>
         <p class="state-text">Đang tải thông tin sách...</p>
       </div>
 
+      <!-- Hiển thị thẻ 404 khi mã sách không tồn tại hoặc đã bị xóa mềm -->
       <ResourceNotFound v-else-if="notFound" title="Không tìm thấy cuốn sách này"
         message="Mã sách không tồn tại hoặc ấn phẩm đã được gỡ khỏi danh mục." />
+      <!-- Hiển thị thông báo lỗi mạng/server nếu không tải được dữ liệu -->
       <div v-else-if="loadError" class="vg-shell load-error" role="alert" style="max-width: 640px; margin: 4rem auto; text-align: center;">
         <div class="vg-core empty-state"><h2 class="empty-title">Không thể tải thông tin sách</h2><p class="empty-sub">{{ loadError }}</p><button class="ath-btn-primary" type="button" @click="fetchData">Thử tải lại</button></div>
       </div>
 
-      <!-- Book detail -->
+      <!-- Book detail (Bố cục 2 cột: Cột trái ảnh bìa & tình trạng kho - Cột phải thông số chi tiết) -->
       <div v-else class="book-detail-grid">
-        <!-- ===== LEFT: Cover ===== -->
+        <!-- ===== LEFT: Cover (Ảnh bìa sách & Huy hiệu tồn kho SoQuyen) ===== -->
         <div class="cover-col reveal" data-reveal>
           <div class="cover-shell">
             <div class="cover-core">
@@ -54,7 +68,7 @@
           </div>
         </div>
 
-        <!-- ===== RIGHT: Meta ===== -->
+        <!-- ===== RIGHT: Meta (Thông tin định danh, thông số xuất bản & mô tả nội dung) ===== -->
         <div class="meta-col">
           <!-- Eyebrow code -->
           <div class="reveal" data-reveal>
@@ -143,23 +157,27 @@ export default {
     };
   },
   computed: {
+    /** Chuẩn hóa đường dẫn ảnh bìa sách (Cloudinary HTTPS, `/uploads/` cũ hoặc ảnh mặc định) */
     coverUrl() {
       const path = this.book?.HinhAnh || "";
       if (/^https:\/\//i.test(path)) return path;
       if (path.startsWith("/uploads/")) return `${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}${path}`;
       return this.defaultCover;
     },
+    /** Tra cứu tên Nhà xuất bản từ `MaNXB` */
     publisherName() {
       if (!this.book || !this.book.MaNXB) return "—";
       const p = this.publishers.find(n => n.MaNXB === this.book.MaNXB);
       return p ? p.TENNXB : this.book.MaNXB;
     },
+    /** Tra cứu tên Thể loại từ `MaTheLoai` */
     genreName() {
       const genre = this.genres.find(item => item.MaTheLoai === this.book?.MaTheLoai);
       return genre?.TenTheLoai || "Chưa phân loại";
     },
   },
   watch: {
+    /** Tự động tải lại dữ liệu khi người dùng chọn sách gợi ý khác từ `LibraryChatbox` ngay trên trang này */
     "$route.params.id"() {
       this.fetchData();
     },
@@ -168,6 +186,7 @@ export default {
   mounted() { this.initReveal(); },
   beforeUnmount() { if (this.revealObserver) this.revealObserver.disconnect(); },
   methods: {
+    /** Khởi tạo hiệu ứng xuất hiện mượt (IntersectionObserver) cho các phần tử có thuộc tính `data-reveal` */
     initReveal() {
       if (this.revealObserver) this.revealObserver.disconnect();
       this.revealObserver = new IntersectionObserver(
@@ -176,6 +195,7 @@ export default {
       );
       this.$el.querySelectorAll("[data-reveal]").forEach(el => this.revealObserver.observe(el));
     },
+    /** Gọi API lấy chi tiết sách theo `:id` kèm danh mục NXB và Thể loại */
     async fetchData() {
       this.loading = true;
       this.book = null;
@@ -196,10 +216,12 @@ export default {
         this.$nextTick(() => this.initReveal());
       }
     },
+    /** Định dạng đơn giá tiền tệ Việt Nam (`₫`) */
     formatCurrency(val) {
       if (!val) return "0 ₫";
       return Number(val).toLocaleString("vi-VN") + " ₫";
     },
+    /** Thay thế bằng ảnh bìa mặc định nếu URL ảnh sách bị lỗi */
     onImageError(e) { e.target.src = this.defaultCover; },
   }
 };

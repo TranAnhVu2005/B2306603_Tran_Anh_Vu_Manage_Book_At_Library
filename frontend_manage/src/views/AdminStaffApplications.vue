@@ -1,9 +1,26 @@
+<!--
+  =========================================================================================
+  MÀN HÌNH DUYỆT HỒ SƠ ỨNG TUYỂN NHÂN VIÊN (ADMIN STAFF APPLICATIONS VIEW - CHỈ ADMIN)
+  =========================================================================================
+  Vai trò:
+  - Dành riêng cho Quản trị viên (`ADMIN`) xem xét các đơn đăng ký làm nhân viên thư viện
+    (`yeu-cau-nhan-vien`) do ứng viên nộp từ trang `/staff-register`.
+  - Hỗ trợ 2 quyết định nghiệp vụ thông qua hộp thoại xác nhận (Modal):
+    1. Duyệt hồ sơ (`approve`): Hệ thống tự động sinh mã `MSNV`, tạo tài khoản `STAFF` chính thức
+       trong collection `nhanvien` và ghi Nhật ký kiểm toán.
+    2. Từ chối hồ sơ (`reject`): Bắt buộc nhập `LyDoTuChoi` (tối đa 500 ký tự) để ứng viên biết
+       nguyên nhân khi tra cứu kết quả tại `/staff-application-status`.
+  =========================================================================================
+-->
 <template>
   <div class="page-shell" @keydown.esc.window="closeReviewDialog()">
+    <!-- Tiêu đề màn hình và nút Làm mới danh sách hồ sơ -->
     <header class="page-heading">
       <div><span class="eyebrow">QUẢN TRỊ NHÂN SỰ</span><h1>Duyệt hồ sơ nhân viên</h1><p>Chỉ hồ sơ được duyệt mới tạo tài khoản thủ thư và có thể đăng nhập.</p></div>
       <button class="ath-btn-outline" type="button" :disabled="loading" @click="load">Làm mới</button>
     </header>
+
+    <!-- Danh sách các thẻ hồ sơ ứng viên đang chờ duyệt -->
     <section class="application-list" aria-live="polite">
       <div v-if="loading" class="empty-state">Đang tải hồ sơ...</div>
       <div v-else-if="applications.length === 0" class="empty-state">Hiện không có hồ sơ đang chờ duyệt.</div>
@@ -22,6 +39,7 @@
       </article>
     </section>
 
+    <!-- Modal xác nhận Duyệt hoặc nhập Lý do từ chối hồ sơ ứng viên -->
     <div v-if="dialogMode" class="review-overlay" @click.self="closeReviewDialog()">
       <section class="review-dialog" role="dialog" aria-modal="true" aria-labelledby="review-dialog-title"
         aria-describedby="review-dialog-description">
@@ -82,16 +100,19 @@ export default {
   beforeUnmount() { document.body.style.overflow = this.previousBodyOverflow; },
   created() { this.load(); },
   methods: {
+    /** Tải danh sách hồ sơ đăng ký nhân viên đang chờ duyệt từ API */
     async load() {
       this.loading = true;
       try { this.applications = await staffApplicationService.getAll(); }
       catch (error) { this.$refs.toast?.show(error.response?.data?.message || "Không thể tải hồ sơ đăng ký.", "error"); }
       finally { this.loading = false; }
     },
+    /** Định dạng ngày giờ gửi hồ sơ theo chuẩn tiếng Việt */
     formatDate(value) {
       if (!value) return "—";
       return new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
     },
+    /** Mở hộp thoại xác nhận duyệt hồ sơ và khóa cuộn nền trang */
     openApprove(application) {
       this.selectedApplication = application;
       this.dialogMode = "approve";
@@ -99,6 +120,7 @@ export default {
       document.body.style.overflow = "hidden";
       this.$nextTick(() => this.$refs.confirmButton?.focus());
     },
+    /** Mở hộp thoại nhập lý do từ chối hồ sơ */
     openReject(application) {
       this.selectedApplication = application;
       this.dialogMode = "reject";
@@ -108,6 +130,7 @@ export default {
       document.body.style.overflow = "hidden";
       this.$nextTick(() => this.$refs.reasonInput?.focus());
     },
+    /** Đóng hộp thoại xét duyệt và khôi phục trạng thái cuộn của body */
     closeReviewDialog(force = false) {
       if (this.busyId && !force) return;
       this.dialogMode = null;
@@ -116,6 +139,7 @@ export default {
       this.reasonError = "";
       document.body.style.overflow = this.previousBodyOverflow;
     },
+    /** Gửi quyết định duyệt hoặc từ chối hồ sơ lên Backend */
     async submitReview() {
       if (!this.selectedApplication || !this.dialogMode || this.busyId) return;
       const application = this.selectedApplication;

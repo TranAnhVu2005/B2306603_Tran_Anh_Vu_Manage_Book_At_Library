@@ -1,4 +1,11 @@
 <template>
+  <!-- =====================================================================================
+       MODAL XÁC NHẬN ĐĂNG KÝ MƯỢN SÁCH (BORROW MODAL)
+       Thiết kế dạng Editorial Split 2 cột theo chuẩn Neo-brutalism:
+       - Cột trái (`bm-plate` nền tím Violet #432DD7): Hiển thị ảnh bìa, tên sách, tác giả, mã sách.
+       - Cột phải (`bm-panel` nền giấy sáng): Hiển thị điều khoản mượn (hạn 14 ngày, giữ sách 3 ngày
+         tại quầy sau khi duyệt), thông tin thẻ độc giả đang đăng nhập, ô nhập ghi chú và nút gửi yêu cầu.
+       ===================================================================================== -->
   <div v-if="show" class="bm-overlay" @click.self="$emit('close')">
     <!-- Double-Bezel: outer shell -->
     <div
@@ -9,7 +16,7 @@
     >
       <!-- Double-Bezel: inner core (Editorial Split) -->
       <div class="bm-core">
-        <!-- ============ LEFT: book plate ============ -->
+        <!-- ============ LEFT: book plate (Cột thông tin đầu sách được chọn) ============ -->
         <aside class="bm-plate">
           <div class="bm-plate-top">
             <span class="bm-pill">Xác thực thông tin</span>
@@ -48,7 +55,7 @@
           </div>
         </aside>
 
-        <!-- ============ RIGHT: details + actions ============ -->
+        <!-- ============ RIGHT: details + actions (Cột điều khoản, thông tin độc giả & nút xác nhận) ============ -->
         <section class="bm-panel">
           <button
             type="button"
@@ -62,7 +69,7 @@
           </button>
 
           <div class="bm-body" v-if="book">
-            <!-- Borrow terms -->
+            <!-- Borrow terms (Thời hạn mượn 14 ngày & địa điểm nhận sách) -->
             <dl class="bm-terms">
               <div class="bm-term">
                 <dt>
@@ -118,7 +125,7 @@
               </small>
             </section>
 
-            <!-- Note -->
+            <!-- Note (Ô nhập ghi chú tùy chọn khi đăng ký mượn) -->
             <section class="bm-field">
               <label class="bm-field-label" for="bm-note">
                 Ghi chú <span class="bm-optional">(nếu có)</span>
@@ -134,7 +141,7 @@
               </div>
             </section>
 
-            <!-- Notice -->
+            <!-- Notice (Lưu ý quy định giữ sách tối đa 3 ngày sau khi thủ thư duyệt) -->
             <aside class="bm-notice">
               <svg class="bm-ico" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 4.5l8.5 14.5h-17L12 4.5z" />
@@ -147,7 +154,7 @@
             </aside>
           </div>
 
-          <!-- Footer -->
+          <!-- Footer (Nút Hủy bỏ & Nút Gửi yêu cầu mượn) -->
           <footer class="bm-footer">
             <button type="button" class="bm-btn bm-btn-ghost" @click="$emit('close')">
               Hủy bỏ
@@ -177,6 +184,16 @@
 </template>
 
 <script>
+/**
+ * =========================================================================================
+ * COMPONENT MODAL ĐĂNG KÝ MƯỢN SÁCH (BORROW MODAL)
+ * =========================================================================================
+ * Được tái sử dụng tại cả Trang chủ (`HomeView.vue`) và Trang chi tiết sách (`BookDetail.vue`).
+ * Tự động lấy thông tin định danh độc giả (`MaDocGia`) từ phiên đăng nhập trong `authService`,
+ * khóa cuộn trang nền (`document.body.style.overflow = "hidden"`), hỗ trợ phím `Escape` để đóng
+ * và emit payload `{ maDocGia, maSach, ghiChu }` lên View cha để gọi API `POST /api/theodoimuonsach`.
+ * =========================================================================================
+ */
 import authService from "../services/auth.service";
 
 export default {
@@ -184,17 +201,23 @@ export default {
   data() {
     return {
       authService,
+      // Mã độc giả lấy tự động từ phiên đăng nhập
       readerCode: "",
+      // Ghi chú mặc định cho phiếu đăng ký trực tuyến
       note: "Đăng ký mượn trực tuyến",
+      // Trạng thái đang gửi request để khóa nút tránh double-click
       submitting: false,
+      // Hồ sơ độc giả đang đăng nhập
       loggedInUser: null,
     };
   },
   props: {
+    /** Cờ điều khiển ẩn/hiện Modal từ component cha. */
     show: {
       type: Boolean,
       default: false,
     },
+    /** Đối tượng sách mà độc giả đang chọn mượn. */
     book: {
       type: Object,
       default: null,
@@ -202,6 +225,7 @@ export default {
   },
   emits: ["close", "confirm"],
   computed: {
+    /** Chuẩn hóa đường dẫn ảnh bìa sách (Cloudinary HTTPS hoặc `/uploads/`). */
     coverUrl() {
       const path = this.book?.HinhAnh || "";
       if (/^https:\/\//i.test(path)) return path;
@@ -210,6 +234,11 @@ export default {
     },
   },
   watch: {
+    /**
+     * Theo dõi trạng thái mở/đóng Modal (`show`):
+     * - Khi mở (`val === true`): khóa cuộn body, lắng nghe phím `Escape`, nạp thông tin độc giả từ `localStorage`.
+     * - Khi đóng (`val === false`): mở lại cuộn body và gỡ listener bàn phím.
+     */
     show(val) {
       if (val) {
         document.body.style.overflow = "hidden";
@@ -225,16 +254,23 @@ export default {
       }
     }
   },
+  /** Đảm bảo khôi phục thanh cuộn trang và gỡ sự kiện bàn phím khi component bị hủy. */
   beforeUnmount() {
     document.body.style.overflow = "";
     window.removeEventListener("keydown", this.handleKeyDown);
   },
   methods: {
+    /** Đóng Modal khi người dùng nhấn phím `Escape`. */
     handleKeyDown(e) {
       if (e.key === "Escape") {
         this.$emit("close");
       }
     },
+    /**
+     * Xác nhận gửi yêu cầu mượn sách:
+     * Kiểm tra định danh độc giả hợp lệ rồi phát sự kiện `confirm` kèm `{ maDocGia, maSach, ghiChu }`
+     * lên component cha (`HomeView` hoặc `BookDetail`) xử lý gọi API.
+     */
     handleConfirm() {
       // Tự động lấy mã độc giả từ session đăng nhập hiện tại
       if (!this.readerCode.trim() && this.loggedInUser) {

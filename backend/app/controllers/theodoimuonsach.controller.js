@@ -1,8 +1,41 @@
+/**
+ * =========================================================================================
+ * CONTROLLER: THEO DÕI MƯỢN SÁCH (theodoimuonsach.controller.js)
+ * =========================================================================================
+ * Vai trò: Route (theodoimuonsach.route.js) -> [Controller] -> TheoDoiMuonSachService
+ *          -> MongoDB "theodoimuonsach", "sach", "docgia".
+ *
+ * VÒNG ĐỜI MỘT PHIẾU MƯỢN (state machine):
+ *
+ *   [Độc giả đăng ký] --> ChoDuyet --(thủ thư duyệt, trừ kho, giữ 3 ngày)--> ChoNhan
+ *        |                   |                                                  |
+ *        |                   +--(thủ thư từ chối)--> TuChoi                    |
+ *        |                   +--(độc giả hủy)-----> DaHuy <--(độc giả hủy, hoàn kho)--+
+ *        |                                                                      |
+ *        |                       (quá 3 ngày chưa nhận, hệ thống tự hoàn kho) --> QuaHanNhan
+ *        |                                                                      |
+ *        |               (thủ thư bàn giao tại quầy, bắt đầu tính 14 ngày) <-----+
+ *        v
+ *     DangMuon --(gia hạn 1 lần +7 ngày, trước hạn)--> DangMuon
+ *        |--(trả sách, hoàn kho; trễ hạn thì +1 vi phạm)--> DaTra
+ *        |--(báo mất, tính bồi thường = DonGia, +1 vi phạm)--> MatSach
+ *
+ * Phân quyền: độc giả chỉ thao tác trên phiếu của mình (dangKy, huy, giaHan, baoMatDocGia);
+ * nhân viên thực hiện duyệt, từ chối, giao sách, trả sách, báo mất, xóa.
+ * Danh tính người thao tác LUÔN lấy từ JWT (req.user.username), không tin dữ liệu client.
+ * =========================================================================================
+ */
 const TheoDoiMuonSachService = require("../services/theodoimuonsach.service");
 const MongoDB = require("../utils/mongodb.util");
 const ApiError = require("../api-error");
 
-// Đăng ký mượn sách - Tạo một đăng ký mượn - Completed
+/**
+ * POST /api/theodoimuonsach — Độc giả đăng ký mượn sách (tạo phiếu trạng thái "ChoDuyet").
+ * Nếu client cố gửi MaDocGia của người khác -> 403 Forbidden.
+ * Mã độc giả thực tế được ghi đè bằng req.user.username từ JWT.
+ * Service kiểm tra: thẻ không bị Khoa/DanhSachDen, tối đa 3 cuốn lưu thông, sách còn tồn kho,
+ * và không đăng ký trùng một đầu sách đang mượn.
+ */
 exports.dangKyMuon = async (req, res, next) => {
     try {
         const service = new TheoDoiMuonSachService(MongoDB.client);
@@ -19,7 +52,11 @@ exports.dangKyMuon = async (req, res, next) => {
     }
 };
 
-// Duyệt mượn - Completed
+/**
+ * PUT /api/theodoimuonsach/:id/duyet — Thủ thư duyệt yêu cầu mượn.
+ * ChoDuyet -> ChoNhan: trừ 1 cuốn trong kho để GIỮ sách cho độc giả trong 3 ngày (HanNhan).
+ * Hạn mượn 14 ngày CHƯA bắt đầu ở bước này.
+ */
 exports.duyetMuon = async (req, res, next) => {
     try {
         const service = new TheoDoiMuonSachService(MongoDB.client);
@@ -42,7 +79,10 @@ exports.duyetMuon = async (req, res, next) => {
     }
 };
 
-// Thủ thư xác nhận độc giả đã đến nhận sách; mốc mượn 14 ngày bắt đầu tại đây.
+/**
+ * PUT /api/theodoimuonsach/:id/giao-sach — Thủ thư xác nhận độc giả đã đến quầy nhận sách.
+ * ChoNhan -> DangMuon: ghi NgayMuon = hôm nay, NgayHenTra = hôm nay + 14 ngày.
+ */
 exports.giaoSach = async (req, res, next) => {
     try {
         const service = new TheoDoiMuonSachService(MongoDB.client);
@@ -53,7 +93,10 @@ exports.giaoSach = async (req, res, next) => {
     }
 };
 
-//Từ chối mượn - Completed
+/**
+ * PUT /api/theodoimuonsach/:id/tu-choi — Thủ thư từ chối yêu cầu mượn (bắt buộc có lyDo).
+ * ChoDuyet -> TuChoi. Kho không đổi vì chưa trừ sách ở trạng thái ChoDuyet.
+ */
 exports.tuChoiMuon = async (req, res, next) => {
     try {
         const service = new TheoDoiMuonSachService(MongoDB.client);
@@ -68,7 +111,10 @@ exports.tuChoiMuon = async (req, res, next) => {
     }
 };
 
-// Độc giả hủy yêu cầu mượn của chính mình trước khi nhận sách.
+/**
+ * PUT /api/theodoimuonsach/:id/huy — Độc giả tự hủy yêu cầu của mình trước khi nhận sách.
+ * Cho phép từ ChoDuyet hoặc ChoNhan -> DaHuy. Nếu đang ChoNhan, cuốn sách đã giữ được hoàn lại kho.
+ */
 exports.huyDangKy = async (req, res, next) => {
     try {
         const service = new TheoDoiMuonSachService(MongoDB.client);
@@ -83,7 +129,11 @@ exports.huyDangKy = async (req, res, next) => {
     }
 };
 
-// Độc giả gia hạn phiếu mượn của chính mình trước hạn trả.
+/**
+ * PUT /api/theodoimuonsach/:id/gia-han — Độc giả gia hạn phiếu đang mượn.
+ * Điều kiện: phiếu DangMuon, chưa gia hạn lần nào, thực hiện TRƯỚC ngày đến hạn.
+ * Hạn mới = hạn cũ + 7 ngày.
+ */
 exports.giaHan = async (req, res, next) => {
     try {
         const service = new TheoDoiMuonSachService(MongoDB.client);
@@ -95,7 +145,11 @@ exports.giaHan = async (req, res, next) => {
     }
 };
 
-// Xác nhận trả - Completed
+/**
+ * PUT /api/theodoimuonsach/:id/tra-sach — Thủ thư xác nhận độc giả trả sách.
+ * DangMuon -> DaTra, cộng lại 1 cuốn vào kho. Nếu trả sau NgayHenTra thì tăng SoLanViPham;
+ * đạt 3 lần thẻ chuyển sang DanhSachDen.
+ */
 exports.xacNhanTra = async (req, res, next) => {
     try {
         const service = new TheoDoiMuonSachService(MongoDB.client);
@@ -109,6 +163,10 @@ exports.xacNhanTra = async (req, res, next) => {
     }
 };
 
+/**
+ * PUT /api/theodoimuonsach/:id/bao-mat — Thủ thư lập biên bản mất sách (bắt buộc ghiChu).
+ * DangMuon -> MatSach, GiaTriBoiThuong = DonGia của sách, KHÔNG hoàn kho, tăng 1 lần vi phạm.
+ */
 exports.baoMat = async (req, res, next) => {
     try {
         const service = new TheoDoiMuonSachService(MongoDB.client);
@@ -123,6 +181,11 @@ exports.baoMat = async (req, res, next) => {
     }
 };
 
+/**
+ * PUT /api/theodoimuonsach/:id/bao-mat-doc-gia — Độc giả tự báo mất sách trực tuyến.
+ * Tương tự baoMat nhưng do chính chủ phiếu thực hiện; sau đó độc giả chọn đền bù
+ * qua PayOS hoặc trả trực tiếp tại quầy (xem payos.controller.js).
+ */
 exports.baoMatDocGia = async (req, res, next) => {
     try {
         const service = new TheoDoiMuonSachService(MongoDB.client);
@@ -138,7 +201,11 @@ exports.baoMatDocGia = async (req, res, next) => {
     }
 };
 
-// Tìm tất cả các theo dõi mượn sách - Completed
+/**
+ * GET /api/theodoimuonsach — Danh sách phiếu mượn.
+ * Nếu người gọi là độc giả, ÉP bộ lọc maDocGia = mã của chính họ (không xem được phiếu người khác).
+ * Nhân viên có thể lọc theo maDocGia, maSach, trangThai.
+ */
 exports.findAll = async (req, res, next) => {
     try {
         const service = new TheoDoiMuonSachService(MongoDB.client);
@@ -151,7 +218,10 @@ exports.findAll = async (req, res, next) => {
     }
 };
 
-// Tìm 1 phiếu mượn - Completed 
+/**
+ * GET /api/theodoimuonsach/:id — Chi tiết một phiếu mượn.
+ * Kiểm tra quyền sở hữu: độc giả xem phiếu của người khác -> 403.
+ */
 exports.findOne = async (req, res, next) => {
     try {
         const service = new TheoDoiMuonSachService(MongoDB.client);
@@ -168,7 +238,10 @@ exports.findOne = async (req, res, next) => {
     }
 };
 
-// Xóa phiếu mượn - Completed
+/**
+ * DELETE /api/theodoimuonsach/:id — Nhân viên xóa phiếu mượn lưu trữ.
+ * Thao tác được ghi vào nhật ký kiểm toán kèm snapshot tên sách / độc giả.
+ */
 exports.delete = async (req, res, next) => {
     try {
         const service = new TheoDoiMuonSachService(MongoDB.client);

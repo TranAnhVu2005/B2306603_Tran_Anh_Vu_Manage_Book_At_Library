@@ -1,11 +1,28 @@
+/**
+ * =========================================================================================
+ * SERVICE: TRỢ LÝ THƯ VIỆN AI (ChatbotService)
+ * =========================================================================================
+ * Tương tác:
+ *   - Đọc dữ liệu thực tế (RAG Context) từ 7 collection MongoDB: "sach", "theloai",
+ *     "nhaxuatban", "docgia", "nhanvien", "theodoimuonsach", "giaodichboithuong".
+ *   - Gọi Google Gemini API (qua `GEMINI_API_URL` & `GEMINI_API_KEY` trong .env).
+ *
+ * Bảo mật & Chống SSRF:
+ *   - Chỉ cho phép gọi tới các host chính thức của Google (`ALLOWED_GEMINI_HOSTS`).
+ *   - Đưa API key qua header `x-goog-api-key` thay vì query string.
+ *   - Giới hạn độ dài câu hỏi (1000 ký tự) và lịch sử chat (tối đa 8 lượt gần nhất).
+ * =========================================================================================
+ */
 const config = require("../config");
 const { calendarKey } = require("../utils/date.util");
 
+/** Danh sách hostname hợp lệ của Google Gemini API nhằm phòng chống tấn công SSRF. */
 const ALLOWED_GEMINI_HOSTS = new Set([
     "generativelanguage.googleapis.com",
     "aiplatform.googleapis.com",
 ]);
 
+/** Chuẩn hóa chuỗi tiếng Việt về dạng không dấu, chữ thường để so khớp từ khóa tìm sách. */
 function normalizeText(value) {
     return String(value || "")
         .normalize("NFD")
@@ -16,9 +33,14 @@ function normalizeText(value) {
         .trim();
 }
 
+/** Endpoint Gemini mặc định nếu biến môi trường `GEMINI_API_URL` chưa được thiết lập. */
 const DEFAULT_GEMINI_URL =
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
 
+/**
+ * Kiểm tra và xác thực endpoint Gemini API trước khi gửi request.
+ * Bắt buộc giao thức HTTPS và hostname nằm trong danh sách tin cậy của Google.
+ */
 function getValidatedGeminiEndpoint() {
     const apiKey = process.env.GEMINI_API_KEY?.trim() || config.gemini?.apiKey;
     const rawUrl =
@@ -55,6 +77,12 @@ class ChatbotService {
         this.GiaoDich = this.db.collection("giaodichboithuong");
     }
 
+    /**
+     * Thu thập toàn bộ ngữ cảnh thực tế của thư viện (RAG Context) từ MongoDB:
+     *   - Toàn bộ đầu sách đang hoạt động (kèm tên Thể loại, tên NXB), danh mục Thể loại & NXB.
+     *   - Nếu người dùng đã đăng nhập (`user`), đính kèm thông tin thẻ, 15 phiếu mượn gần nhất
+     *     và 10 giao dịch đền bù (nếu là Độc giả) hoặc thống kê vận hành trực tiếp (nếu là Nhân viên).
+     */
     async buildLibraryContext(user = null) {
         const [books, genres, publishers] = await Promise.all([
             this.Sach.find(
@@ -194,6 +222,11 @@ class ChatbotService {
         };
     }
 
+    /**
+     * Đóng gói ngữ cảnh thư viện thành System Instruction gửi cho Gemini, giúp AI trả lời
+     * chính xác 100% theo quy định nghiệp vụ (giữ sách 3 ngày, mượn 14 ngày, gia hạn 7 ngày,
+     * báo mất 2 phương thức PayOS/Trực tiếp) và không bịa đặt sách ngoài kho.
+     */
     buildSystemInstruction(context) {
         const { books, genres, publishers, userContext } = context;
         const totalTitles = books.length;
@@ -305,6 +338,11 @@ ${sessionText}
 - Tuyệt đối không bịa đặt đầu sách không có trong thư viện. Nếu người dùng hỏi sách hoặc chủ đề chưa có, hãy thông báo lịch sự và gợi ý các cuốn sách gần gũi nhất đang có sẵn trong kho.`;
     }
 
+    /**
+     * Gửi payload tới Google Gemini API với timeout 30 giây.
+     * Chuẩn hóa mảng `contents` để luôn bắt đầu bằng lượt "user" và gộp các lượt cùng role liên tiếp.
+     * Lọc bỏ các phần `part.thought` (reasoning nội bộ của model) để chỉ lấy câu trả lời cuối.
+     */
     async callGeminiApi(systemInstruction, history, message) {
         const endpoint = getValidatedGeminiEndpoint();
         if (!endpoint) return null;
@@ -373,6 +411,10 @@ ${sessionText}
         return candidateText || null;
     }
 
+    /**
+     * Chấm điểm và trích tối đa 4 đầu sách liên quan nhất từ câu hỏi và câu trả lời của AI
+     * để frontend hiển thị các thẻ sách gợi ý có thể bấm mở trực tiếp trang chi tiết.
+     */
     findSuggestedBooks(message, replyText, context) {
         const { books, genres } = context;
         if (!books.length) return [];
@@ -447,6 +489,12 @@ ${sessionText}
         return [];
     }
 
+    /**
+     * Điểm vào chính xử lý câu hỏi từ `POST /api/chatbot/ask`:
+     *   - Kiểm tra độ dài câu hỏi (1..1000 ký tự) và lọc tối đa 8 lượt lịch sử gần nhất.
+     *   - Xây dựng ngữ cảnh thư viện + System Instruction -> gọi Gemini API.
+     *   - Nếu Gemini API không phản hồi -> ném lỗi HTTP 503 để frontend thông báo lịch sự.
+     */
     async ask({ message, history = [] }, user = null) {
         const cleanMessage = String(message || "").trim();
         if (!cleanMessage) {

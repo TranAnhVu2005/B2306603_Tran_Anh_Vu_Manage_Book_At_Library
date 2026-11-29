@@ -1,9 +1,19 @@
 <template>
+  <!-- =====================================================================================
+       CHUÔNG THÔNG BÁO ĐỘC GIẢ (NOTIFICATION BELL)
+       Hiển thị trên thanh Header khi độc giả đã đăng nhập:
+       - Nút chuông (`notification-trigger`) kèm huy hiệu đếm số thông báo chưa đọc (`unreadCount`).
+       - Bảng danh sách thông báo (`notification-panel`): Cho phép đánh dấu đã đọc từng mục
+         hoặc "Đánh dấu đã đọc" toàn bộ.
+       ===================================================================================== -->
   <div class="notification-wrap" ref="root">
+    <!-- Nút bấm biểu tượng chuông và badge số lượng chưa đọc -->
     <button ref="trigger" class="notification-trigger" type="button" aria-label="Thông báo" :aria-expanded="isOpen" @click="toggle">
       <i class="fas fa-bell" aria-hidden="true"></i>
       <span v-if="unreadCount" class="notification-count">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
     </button>
+
+    <!-- Khung danh sách thông báo xổ xuống -->
     <section v-if="isOpen" class="notification-panel" :style="panelStyle" aria-label="Thông báo của bạn">
       <header class="notification-heading">
         <strong>Thông báo</strong>
@@ -11,6 +21,7 @@
       </header>
       <p v-if="loading" class="notification-empty">Đang tải thông báo…</p>
       <p v-else-if="!items.length" class="notification-empty">Bạn chưa có thông báo nào.</p>
+      <!-- Danh sách từng thông báo; bấm vào sẽ gọi `markRead(item)` -->
       <button v-for="item in items" :key="item._id" type="button" class="notification-item"
         :class="{ unread: !item.DaDoc }" @click="markRead(item)">
         <span class="notification-dot" :class="{ visible: !item.DaDoc }"></span>
@@ -26,12 +37,29 @@
 </template>
 
 <script>
+/**
+ * =========================================================================================
+ * COMPONENT CHUÔNG THÔNG BÁO THỜI GIAN THỰC (NOTIFICATION BELL)
+ * =========================================================================================
+ * Tự động làm mới danh sách thông báo của độc giả mỗi 30 giây (`setInterval`) hoặc khi cửa sổ
+ * trình duyệt lấy lại tiêu điểm (`window.focus`).
+ *
+ * Cơ chế đồng bộ trạng thái thẻ độc giả tự động (`syncReaderCardStatus`):
+ * - Khi phát hiện thông báo liên quan đến thay đổi trạng thái thẻ (`THE_KHOA`, `THE_MO_KHOA`,
+ *   `THE_VAO_DANH_SACH_DEN`, `THE_GO_DANH_SACH_DEN`) mà trạng thái thẻ trong `localStorage` chưa khớp,
+ *   component sẽ tự động gọi `authService.fetchMe()` để cập nhật ngay trạng thái thẻ mới nhất từ Server.
+ * =========================================================================================
+ */
 import thongBaoService from "../services/thongbao.service";
 import authService from "../services/auth.service";
 
 export default {
   name: "NotificationBell",
   data: () => ({ items: [], unreadCount: 0, isOpen: false, loading: false, error: false, timer: null, syncingUser: false, panelStyle: null }),
+  /**
+   * Khi khởi tạo: tải thông báo lần đầu, đặt chu kỳ polling 30 giây, và gắn các listener
+   * đóng bảng khi click ra ngoài hoặc tính lại tọa độ bảng trên màn hình mobile khi resize/scroll.
+   */
   created() {
     this.refresh();
     this.timer = window.setInterval(this.refresh, 30000);
@@ -40,6 +68,7 @@ export default {
     window.addEventListener("resize", this.positionPanel);
     window.addEventListener("scroll", this.positionPanel, true);
   },
+  /** Hủy bộ đếm `setInterval` và gỡ toàn bộ event listeners khi component bị unmount. */
   beforeUnmount() {
     window.clearInterval(this.timer);
     document.removeEventListener("click", this.onOutsideClick);
@@ -48,6 +77,7 @@ export default {
     window.removeEventListener("scroll", this.positionPanel, true);
   },
   methods: {
+    /** Gọi API lấy 10 thông báo mới nhất và số lượng chưa đọc, sau đó kiểm tra đồng bộ trạng thái thẻ. */
     async refresh() {
       if (!localStorage.getItem("token")) return;
       try {
@@ -60,6 +90,11 @@ export default {
         this.error = true;
       }
     },
+    /**
+     * Đối chiếu thông báo sự kiện thẻ mới nhất với `user.TrangThaiThe` trong `localStorage`.
+     * Nếu Admin/Thủ thư vừa khóa thẻ, mở khóa hoặc đưa vào/gỡ khỏi Danh sách đen, gọi `fetchMe()`
+     * để đồng bộ ngay lập tức mà không cần độc giả phải đăng xuất/đăng nhập lại.
+     */
     async syncReaderCardStatus() {
       const user = authService.getUser();
       if (this.syncingUser || !authService.isReader(user)) return;
@@ -85,6 +120,7 @@ export default {
         this.syncingUser = false;
       }
     },
+    /** Mở hoặc đóng bảng thông báo; khi mở sẽ căn chỉnh vị trí và tải lại dữ liệu mới nhất. */
     async toggle(event) {
       event.stopPropagation();
       this.isOpen = !this.isOpen;
@@ -98,6 +134,7 @@ export default {
         this.panelStyle = null;
       }
     },
+    /** Tính toán vị trí `fixed` trên màn hình hẹp (<= 767px) để bảng thông báo không bị tràn khỏi viewport. */
     positionPanel() {
       if (!this.isOpen || !this.$refs.trigger || window.innerWidth > 767) {
         this.panelStyle = null;
@@ -116,6 +153,7 @@ export default {
         maxHeight: `${Math.max(160, Math.min(440, window.innerHeight - top - 12))}px`,
       };
     },
+    /** Đánh dấu một thông báo là đã đọc và giảm số đếm `unreadCount` trên giao diện. */
     async markRead(item) {
       if (item.DaDoc) return;
       try {
@@ -124,6 +162,7 @@ export default {
         this.unreadCount = Math.max(0, this.unreadCount - 1);
       } catch { this.error = true; }
     },
+    /** Đánh dấu toàn bộ thông báo trong danh sách là đã đọc. */
     async markAllRead() {
       try {
         await thongBaoService.markAllRead();
@@ -131,9 +170,11 @@ export default {
         this.unreadCount = 0;
       } catch { this.error = true; }
     },
+    /** Đóng bảng thông báo khi người dùng click ra ngoài vùng `root`. */
     onOutsideClick(event) {
       if (this.$refs.root && !this.$refs.root.contains(event.target)) this.isOpen = false;
     },
+    /** Định dạng mốc thời gian thông báo theo chuẩn ngày giờ ngắn tiếng Việt (`vi-VN`). */
     formatTime(value) {
       const date = new Date(value);
       return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" }).format(date);

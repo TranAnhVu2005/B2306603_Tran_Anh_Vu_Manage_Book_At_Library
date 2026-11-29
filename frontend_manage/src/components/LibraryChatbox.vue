@@ -1,3 +1,16 @@
+<!--
+  =========================================================================================
+  COMPONENT TRỢ LÝ ẢO AI THƯ VIỆN (LIBRARY CHATBOX - FRONTEND MANAGE)
+  =========================================================================================
+  Vai trò:
+  - Cung cấp hộp thoại nổi (Floating Chat Widget) chuẩn Neo-brutalism để Thủ thư (`STAFF`)
+    và Quản trị viên (`ADMIN`) hỏi đáp nhanh với AI (Gemini API kết hợp dữ liệu MongoDB thực tế)
+    về thống kê vận hành, danh mục thể loại, tồn kho đầu sách và quy trình duyệt đền bù PayOS.
+  - Bảo mật chống XSS: Tuyệt đối KHÔNG dùng `v-html`. Mọi phản hồi Markdown từ AI được bóc tách
+    thành cấu trúc mảng an toàn qua `parseBlocks()` và `parseInlineSegments()` rồi hiển thị bằng
+    interpolation `{{ seg.text }}`.
+  =========================================================================================
+-->
 <template>
   <div class="neo-chatbox-root">
     <!-- Nút mở khung chat nổi góc dưới phải -->
@@ -195,12 +208,14 @@
 import chatbotService from "../services/chatbot.service";
 import chatIcon from "../assets/chat_icon.webp";
 
+// Lời chào mở đầu mặc định dành riêng cho nhân sự trên Cổng Quản Lý
 const INITIAL_GREETING =
   "Xin chào! Mình là **Trợ lý Thư viện CTU** trên Cổng Quản lý. Mình nắm rõ toàn bộ danh mục kho sách, thể loại, tóm tắt nội dung sách và quy trình nghiệp vụ Thủ thư / Quản trị viên (bao gồm duyệt chuyển khoản đền bù mất sách qua PayOS).";
 
 export default {
   name: "LibraryChatbox",
   props: {
+    /** Tiền tố đường dẫn nội bộ để mở trang chi tiết sách trên Cổng Quản Lý (`/catalog/books/:id`) */
     bookDetailPrefix: {
       type: String,
       default: "/catalog/books",
@@ -219,6 +234,7 @@ export default {
           suggestedBooks: [],
         },
       ],
+      // Các nút gợi ý câu hỏi nhanh chuyên biệt cho nghiệp vụ Thủ thư & Admin
       quickPrompts: [
         { label: "Thống kê vận hành", prompt: "Kiểm tra thống kê phiếu mượn và các giao dịch đền bù PayOS đang chờ duyệt trong hệ thống." },
         { label: "Các thể loại sách", prompt: "Thư viện hiện có những thể loại sách nào và số lượng đầu sách mỗi thể loại?" },
@@ -228,12 +244,14 @@ export default {
     };
   },
   mounted() {
+    // Cho phép nhấn phím Escape để đóng nhanh hộp thoại trợ lý AI
     window.addEventListener("keydown", this.handleGlobalKeydown);
   },
   beforeUnmount() {
     window.removeEventListener("keydown", this.handleGlobalKeydown);
   },
   methods: {
+    /** Bật/tắt khung chat và tự động cuộn xuống tin nhắn mới nhất */
     toggleChat() {
       this.isOpen = !this.isOpen;
       if (this.isOpen) {
@@ -243,11 +261,13 @@ export default {
         });
       }
     },
+    /** Đóng khung chat khi người dùng nhấn phím Escape */
     handleGlobalKeydown(event) {
       if (event.key === "Escape" && this.isOpen) {
         this.isOpen = false;
       }
     },
+    /** Làm mới toàn bộ lịch sử hội thoại về trạng thái lời chào ban đầu */
     resetConversation() {
       this.messages = [
         {
@@ -259,11 +279,16 @@ export default {
       this.draft = "";
       this.$nextTick(() => this.scrollToBottom());
     },
+    /** Gửi nhanh một câu hỏi từ thanh gợi ý (Quick Prompt Chip) */
     sendQuickPrompt(promptText) {
       if (this.loading) return;
       this.draft = promptText;
       this.handleSend();
     },
+    /**
+     * Gửi tin nhắn người dùng cùng tối đa 6 lượt hội thoại gần nhất lên Backend `/api/chatbot/ask`
+     * và thêm phản hồi của AI (kèm danh sách sách gợi ý `suggestedBooks`) vào luồng chat.
+     */
     async handleSend() {
       const text = this.draft.trim();
       if (!text || this.loading) return;
@@ -306,12 +331,17 @@ export default {
         });
       }
     },
+    /** Cuộn khung chứa tin nhắn xuống đáy */
     scrollToBottom() {
       const el = this.$refs.messagesContainer;
       if (el) {
         el.scrollTop = el.scrollHeight;
       }
     },
+    /**
+     * Phân tích cú pháp inline Markdown (`**in đậm**` và `` `mã code` ``) thành mảng đối tượng
+     * để kết xuất bằng thẻ `<strong>` và `<code>` an toàn, hoàn toàn không dùng `v-html` (phòng chống XSS).
+     */
     parseInlineSegments(line) {
       const segments = [];
       const regex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
@@ -334,6 +364,9 @@ export default {
       }
       return segments.length ? segments : [{ text: line, bold: false, code: false }];
     },
+    /**
+     * Phân tách văn bản trả lời nhiều dòng thành các khối tiêu đề (`heading`), danh sách (`bullet`) và đoạn văn (`paragraph`).
+     */
     parseBlocks(rawText) {
       const lines = String(rawText || "").split(/\r?\n/);
       const blocks = [];
@@ -801,13 +834,13 @@ export default {
 }
 
 .neo-chat-input:focus {
-  outline: 2.5px solid #432dd7;
+  outline: 2px solid #432dd7;
   outline-offset: 1px;
 }
 
 .neo-chat-send-btn {
   flex-shrink: 0;
-  width: 42px;
+  width: 40px;
   height: 40px;
   display: inline-flex;
   align-items: center;
@@ -818,10 +851,12 @@ export default {
   border-radius: 8px;
   box-shadow: 2px 2px 0 #111111;
   cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.14s ease;
 }
 
 .neo-chat-send-btn:hover:not(:disabled) {
   background: #ffe047;
+  transform: translate(-1px, -1px);
 }
 
 .neo-chat-send-btn:disabled {
@@ -835,27 +870,23 @@ export default {
     bottom: 12px;
   }
 
-  .neo-chat-panel {
-    right: 12px;
-    left: 12px;
-    bottom: 66px;
-    width: auto;
-    height: min(540px, calc(100vh - 88px));
-  }
-
   .neo-chat-launcher {
-    padding: 8px 13px;
+    padding: 9px 13px;
     font-size: 0.82rem;
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .neo-chat-launcher,
-  .neo-chat-chip,
-  .neo-chat-book-card,
-  .typing-dot {
-    transition: none;
-    animation: none;
+  .neo-chat-launcher.is-icon-only {
+    width: 54px;
+    height: 54px;
+    min-height: 54px;
+    padding: 0;
+  }
+
+  .neo-chat-panel {
+    right: 12px;
+    bottom: 66px;
+    width: calc(100vw - 24px);
+    height: min(560px, calc(100dvh - 86px));
   }
 }
 </style>

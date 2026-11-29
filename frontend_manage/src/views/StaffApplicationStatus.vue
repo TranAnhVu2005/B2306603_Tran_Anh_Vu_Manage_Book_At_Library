@@ -1,4 +1,18 @@
+<!--
+  =========================================================================================
+  MÀN HÌNH TRA CỨU TRẠNG THÁI HỒ SƠ ỨNG TUYỂN NHÂN VIÊN (STAFF APPLICATION STATUS VIEW)
+  =========================================================================================
+  Vai trò:
+  - Cho phép ứng viên đã nộp đơn tại `/staff-register` kiểm tra tiến độ xét duyệt hồ sơ của mình
+    bằng cách xác thực đúng cặp `SoDienThoai` và `MatKhau` đã đăng ký (`POST /api/yeu-cau-nhan-vien/status`).
+  - Hiển thị rõ 3 kết quả:
+    + `ChoDuyet` / `DangDuyet`: Hồ sơ đang chờ Quản trị viên xét duyệt.
+    + `DaDuyet`: Hồ sơ đã được duyệt kèm mã nhân viên `MSNV` vừa cấp và đường dẫn đăng nhập.
+    + `TuChoi`: Hồ sơ bị từ chối kèm `LyDoTuChoi` của Admin và đường dẫn gửi lại hồ sơ mới.
+  =========================================================================================
+-->
 <template>
+  <!-- Giữ nguyên ảnh nền background_login.jpg kèm lớp phủ gradient Neo-brutalism -->
   <section class="login-background py-5">
     <div class="container status-container">
       <div class="ath-card p-4 p-md-5">
@@ -7,6 +21,7 @@
           <h1 class="fw-bold h3 mt-2">Tra cứu trạng thái đăng ký</h1>
           <p class="text-muted mb-0">Dùng số điện thoại và mật khẩu đã đăng ký để xem kết quả xử lý.</p>
         </header>
+        <!-- Biểu mẫu nhập Số điện thoại và Mật khẩu đã đăng ký để tra cứu -->
         <form @submit.prevent="lookup">
           <label class="form-label fw-semibold" for="application-phone">Số điện thoại đăng ký</label>
           <input id="application-phone" v-model.trim="phone" class="form-control ath-input mb-3" type="tel" autocomplete="tel" required />
@@ -14,6 +29,7 @@
           <input id="application-password" v-model="password" class="form-control ath-input mb-4" type="password" autocomplete="current-password" required />
           <button class="ath-btn-primary w-100" :disabled="loading" type="submit">{{ loading ? "Đang tra cứu..." : "Tra cứu hồ sơ" }}</button>
         </form>
+        <!-- Khối hiển thị kết quả hồ sơ sau khi tra cứu thành công -->
         <section v-if="application" class="result-card mt-4" aria-live="polite">
           <div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
             <h2 class="h5 mb-0">{{ application.HoTenNV }}</h2>
@@ -41,11 +57,13 @@ export default {
   components: { ToastNotification },
   data: () => ({ phone: "", password: "", loading: false, application: null }),
   computed: {
+    /** Chuyển mã trạng thái hồ sơ sang nhãn tiếng Việt */
     statusLabel() {
       return ({ ChoDuyet: "Chờ duyệt", DangDuyet: "Đang xử lý", DaDuyet: "Đã duyệt", TuChoi: "Từ chối" })[this.application?.TrangThai] || "Không xác định";
     },
   },
   methods: {
+    /** Gửi yêu cầu tra cứu trạng thái hồ sơ ứng tuyển và xóa mật khẩu trên form sau khi nhận kết quả */
     async lookup() {
       this.loading = true;
       this.application = null;
@@ -57,6 +75,7 @@ export default {
         this.$refs.toast.show(error.response?.data?.message || "Không thể tra cứu hồ sơ.", "error");
       } finally { this.loading = false; }
     },
+    /** Định dạng thời gian gửi/xử lý hồ sơ sang định dạng ngày giờ tiếng Việt */
     formatDate(value) { return value ? new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "—"; },
   },
 };

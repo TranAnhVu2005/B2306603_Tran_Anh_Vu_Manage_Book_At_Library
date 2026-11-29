@@ -1,3 +1,20 @@
+<!--
+  =========================================================================================
+  MÀN HÌNH HỒ SƠ CÁ NHÂN NHÂN VIÊN / QUẢN TRỊ VIÊN (STAFF PROFILE VIEW - FRONTEND MANAGE)
+  =========================================================================================
+  Vai trò:
+  - Hiển thị thông tin định danh của nhân sự đang đăng nhập trên Cổng Quản Lý (`/profile`):
+    Ảnh đại diện (`AnhDaiDien`), Họ tên (`HoTenNV`), Mã số nhân viên (`MSNV`), Chức vụ (`STAFF`/`ADMIN`),
+    Số điện thoại (`SoDienThoai`) và Địa chỉ (`DiaChi`).
+  - Tuân thủ quy chuẩn cập nhật hồ sơ nhân viên:
+    + Gọi `PUT /api/nhanvien/:id` thông qua `nhanVienService.update()`.
+    + Chỉ cho phép chủ tài khoản sửa `HoTenNV`, `SoDienThoai`, `DiaChi` và tải ảnh đại diện mới
+      (đã kiểm tra chữ ký Magic Bytes qua `prepareImageUpload`).
+    + Không cho phép sửa `MSNV`, `ChucVu` hay `MatKhau`.
+    + Sau khi API trả về thành công, đồng bộ ngay dữ liệu mới vào `authService.setUser(result.data)`
+      để `AppHeader` cập nhật tên và ảnh đại diện tức thì.
+  =========================================================================================
+-->
 <template>
   <div class="vg-page">
     <div>
@@ -9,7 +26,7 @@
         </div>
       </div>
 
-      <!-- Not logged in -->
+      <!-- Not logged in (Hiển thị lời nhắc đăng nhập nếu chưa có phiên nhân viên) -->
       <div v-if="!currentUser" class="vg-shell reveal" data-reveal
         style="max-width: 480px; margin: 4rem auto; text-align: center;">
         <div class="vg-core empty-state">
@@ -34,7 +51,7 @@
         </div>
       </div>
 
-      <!-- Main content -->
+      <!-- Main content (Bố cục 2 cột: Cột trái thẻ nhân viên & nút sửa - Cột phải thông tin cố định) -->
       <div v-else class="profile-layout">
         <!-- ===== LEFT: Staff Card ===== -->
         <aside class="reveal" data-reveal>
@@ -107,7 +124,7 @@
       </div>
     </div>
 
-    <!-- Profile editor modal -->
+    <!-- Profile editor modal (Modal chỉnh sửa Họ tên, Số điện thoại, Địa chỉ và Ảnh đại diện) -->
     <div v-if="showEditProfileModal" class="ath-modal-overlay" @click.self="closeProfileEditor">
       <div class="ath-modal-content profile-editor-modal shadow-lg" role="dialog" aria-modal="true"
         aria-labelledby="profile-editor-title">
@@ -204,6 +221,7 @@ export default {
       avatarLoadError: false,
       avatarSelectionVersion: 0,
       previousBodyOverflow: "",
+      // Các trường cho phép nhân viên tự cập nhật theo whitelist
       profileForm: {
         HoTenNV: "",
         DiaChi: "",
@@ -213,12 +231,15 @@ export default {
     };
   },
   computed: {
+    /** Kiểm tra xem tài khoản hiện tại có phải Quản trị viên (`ADMIN`) không */
     isAdmin() {
       return authService.isAdmin(this.staffInfo);
     },
+    /** Tên hiển thị của nhân viên */
     displayName() {
       return authService.getDisplayName(this.staffInfo || this.currentUser);
     },
+    /** Lấy 2 chữ cái viết tắt của Họ và Tên để làm avatar mặc định khi chưa có ảnh */
     userInitials() {
       if (!this.currentUser) return "NV";
       const name = this.displayName || this.currentUser.MSNV || "";
@@ -226,6 +247,7 @@ export default {
       if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
       return name.slice(0, 2).toUpperCase();
     },
+    /** Chuẩn hóa đường dẫn URL ảnh đại diện của nhân viên */
     profileAvatarUrl() {
       if (this.avatarLoadError) return "";
       const path = this.staffInfo?.AnhDaiDien || this.currentUser?.AnhDaiDien;
@@ -236,6 +258,7 @@ export default {
     },
   },
   watch: {
+    /** Khóa cuộn trang và lắng nghe phím Escape khi mở Modal chỉnh sửa hồ sơ */
     showEditProfileModal(isOpen) {
       if (isOpen) {
         this.previousBodyOverflow = document.body.style.overflow;
@@ -261,6 +284,7 @@ export default {
     }
   },
   methods: {
+    /** Khởi tạo IntersectionObserver cho hiệu ứng xuất hiện phần tử `data-reveal` */
     initReveal() {
       if (this.revealObserver) this.revealObserver.disconnect();
       this.revealObserver = new IntersectionObserver(
@@ -269,6 +293,7 @@ export default {
       );
       this.$el.querySelectorAll("[data-reveal]").forEach(el => this.revealObserver.observe(el));
     },
+    /** Đồng bộ dữ liệu hồ sơ mới nhất của nhân viên từ `GET /api/auth/me` */
     async fetchData() {
       this.loading = true;
       this.avatarLoadError = false;
@@ -284,9 +309,11 @@ export default {
         this.$nextTick(() => this.initReveal());
       }
     },
+    /** Fallback về chữ cái viết tắt nếu ảnh đại diện hiện tại bị lỗi tải */
     onAvatarError() {
       this.avatarLoadError = true;
     },
+    /** Xử lý lỗi khi ảnh xem trước trong Modal không giải mã được */
     onEditorAvatarError() {
       if (this.avatarPreview) {
         this.selectedAvatarFile = null;
@@ -297,9 +324,11 @@ export default {
         this.avatarLoadError = true;
       }
     },
+    /** Xóa URL ảnh xem trước tạm thời */
     releaseAvatarPreview() {
       this.avatarPreview = null;
     },
+    /** Kiểm tra chữ ký Magic Bytes, kích thước tệp và tạo ảnh preview khi nhân viên chọn ảnh đại diện mới */
     async onAvatarChange(event) {
       const file = event.target.files[0];
       const version = ++this.avatarSelectionVersion;
@@ -320,6 +349,7 @@ export default {
         this.$refs.toast?.show(error.message || "Không thể đọc tệp ảnh đã chọn.", "error");
       }
     },
+    /** Mở Modal chỉnh sửa hồ sơ và nạp sẵn dữ liệu hiện tại vào form */
     openProfileEditor() {
       const profile = this.staffInfo;
       if (!profile?._id) {
@@ -337,6 +367,7 @@ export default {
       };
       this.showEditProfileModal = true;
     },
+    /** Đóng Modal chỉnh sửa hồ sơ */
     closeProfileEditor() {
       if (!this.savingProfile) {
         this.showEditProfileModal = false;
@@ -344,9 +375,14 @@ export default {
         this.releaseAvatarPreview();
       }
     },
+    /** Đóng Modal khi nhấn phím Escape */
     handleProfileEditorKeydown(event) {
       if (event.key === "Escape") this.closeProfileEditor();
     },
+    /**
+     * Lưu thay đổi hồ sơ nhân viên (`PUT /api/nhanvien/:id` dưới dạng `FormData`)
+     * và đồng bộ lại thông tin user vào `localStorage` qua `authService.setUser()`.
+     */
     async saveProfile() {
       this.savingProfile = true;
       try {
@@ -798,105 +834,105 @@ export default {
   font-size: 0.78rem;
   line-height: 1.6;
   background: var(--paper-subtle, #f8faf8);
-  padding: 0.75rem 1rem;
+  padding: 0.65rem 0.9rem;
   border-radius: 8px;
-  border: 1px dashed var(--paper-border);
+  border-left: 3px solid var(--primary);
 }
 
 .profile-editor-actions {
   display: flex;
   justify-content: flex-end;
+  gap: 0.65rem;
   flex-wrap: wrap;
-  gap: 0.85rem;
   margin-top: 1.5rem;
   padding-top: 1.25rem;
   border-top: 1px solid var(--paper-border);
 }
 
-.profile-editor-actions button {
-  border-radius: 999px !important;
-  padding: 0.6rem 1.4rem;
-  font-weight: 600;
-}
-
-.profile-editor-actions button:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.qr-wrap {
-  display: inline-block;
-  padding: 1.25rem;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06), inset 0 0 0 1px var(--paper-border);
-  margin-bottom: 1rem;
-}
-
-.btn-island {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
-  flex-shrink: 0;
-  transition: transform 0.5s var(--ease-spring), background 0.4s;
-}
-
-.ath-btn-primary:hover .btn-island {
-  transform: translate(2px, -1px) scale(1.08);
-  background: rgba(255, 255, 255, 0.22);
-}
-
-@media (max-width: 575.98px) {
-  .vg-page-header {
-    align-items: flex-start !important;
+@media (max-width: 767.98px) {
+  .profile-form-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .page-title {
-    font-size: clamp(1.45rem, 7vw, 1.8rem);
-  }
-
-  .reader-card {
-    padding: 1.5rem 1.15rem;
-  }
-
-  .reader-address {
-    max-width: 55%;
-  }
-
-  .borrows-tabs {
-    padding: 0.85rem;
-  }
-
-  .borrows-tabs .vg-tabs {
-    gap: 0.35rem;
-  }
-
-  .borrows-tabs .vg-tab {
-    padding-inline: 0.7rem;
+  .profile-editor-modal {
+    width: calc(100% - 1.5rem);
   }
 
   .profile-editor-form {
-    padding: 1.15rem;
+    padding: 1.25rem;
   }
 
-  .profile-form-grid {
-    grid-template-columns: 1fr;
+  .modal-head {
+    padding: 1.1rem 1.25rem;
   }
 
-  .profile-form-field-wide {
-    grid-column: auto;
+  .borrows-tabs {
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 479.98px) {
+  .page-title {
+    font-size: 1.5rem;
   }
 
-  .profile-editor-actions {
-    flex-direction: column-reverse;
+  .reader-address {
+    max-width: 135px;
   }
 
   .profile-editor-actions button {
-    width: 100%;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .empty-state {
+    padding: 3rem 1.25rem;
+  }
+}
+
+/* Modal Entrance Animation */
+.ath-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  background: rgba(15, 25, 20, 0.45);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  animation: fadeIn 0.25s ease-out;
+}
+
+.ath-modal-content {
+  background: #fff;
+  border-radius: 16px;
+  border: 1px solid var(--paper-border);
+  overflow: hidden;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: modalSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(15px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 </style>

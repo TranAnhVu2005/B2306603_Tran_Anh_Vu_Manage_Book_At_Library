@@ -1,3 +1,13 @@
+<!--
+  =========================================================================================
+  MÀN HÌNH LỖI 404 ĐƯỜNG DẪN KHÔNG TỒN TẠI (NOT FOUND VIEW)
+  =========================================================================================
+  Vai trò:
+  - Kết xuất khi người dùng nhập một URL không khớp với bất kỳ route nào trong `router/index.js`
+    (`/:pathMatch(.*)*`).
+  - Cung cấp nút quay về trang chủ của Cổng Quản Lý (`/`).
+  =========================================================================================
+-->
 <template>
   <div class="py-5 text-center">
     <div class="vg-shell not-found-shell">
@@ -8,6 +18,7 @@
         <p class="not-found-copy">
           Trang bạn đang tìm kiếm không tồn tại hoặc tài liệu đã được chuyển sang danh mục lưu trữ khác.
         </p>
+        <!-- Nút điều hướng quay về trang gốc của Cổng Quản Lý -->
         <router-link to="/" class="ath-btn-primary text-decoration-none">
           Quay về trang chủ
           <span class="btn-island" aria-hidden="true">

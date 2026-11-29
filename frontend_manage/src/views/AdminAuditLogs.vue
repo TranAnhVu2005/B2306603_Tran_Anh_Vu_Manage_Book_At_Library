@@ -1,5 +1,21 @@
+<!--
+  =========================================================================================
+  MÀN HÌNH NHẬT KÝ KIỂM TOÁN HỆ THỐNG (ADMIN AUDIT LOGS VIEW - CHỈ DÀNH CHO ADMIN)
+  =========================================================================================
+  Vai trò:
+  - Cho phép Quản trị viên cấp cao (`ADMIN`) tra cứu toàn bộ lịch sử thao tác nhạy cảm và
+    nghiệp vụ trong hệ thống từ collection `nhatkykiemtoan` (cơ chế append-only, chỉ đọc,
+    không có API sửa hay xóa).
+  - Hỗ trợ bộ lọc đa chiều: theo Mã sách (`MaSach`), Mã độc giả (`MaDocGia`), Mã nhân viên (`MSNV`),
+    Loại đối tượng (`sach` / `phieumuon`), Hành động cụ thể và Khoảng thời gian (`from` - `to`).
+  - Tự động dịch các mã hành động (`SACH_TAO`, `PHIEU_DUYET_MUON`, `PHIEU_DUYET_DEN_BU`,
+    `DOCGIA_GO_DANH_SACH_DEN`...) và snapshot dữ liệu trước/sau (`ChiTiet.Tu` -> `ChiTiet.Den`)
+    sang ngôn ngữ tiếng Việt trực quan.
+  =========================================================================================
+-->
 <template>
   <section class="vg-page audit-page">
+    <!-- Tiêu đề trang và nút Làm mới dữ liệu -->
     <header class="vg-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
       <div>
         <span class="vg-section-label">Kiểm toán hệ thống · Chỉ Admin</span>
@@ -11,6 +27,7 @@
       </button>
     </header>
 
+    <!-- Biểu mẫu bộ lọc truy vấn nhật ký kiểm toán -->
     <form class="vg-shell audit-filter-shell" @submit.prevent="loadLogs(true)">
       <div class="vg-core audit-filters">
         <label class="audit-field">
@@ -55,12 +72,14 @@
       </div>
     </form>
 
+    <!-- Thanh tóm tắt tổng số bản ghi và nhãn cam kết Nhật ký bất biến (Immutable / Read-only) -->
     <div class="audit-summary" aria-live="polite">
       <span>Tổng sự kiện: <strong>{{ total }}</strong></span>
       <span>Đang hiển thị: <strong>{{ logs.length }}</strong></span>
       <span class="audit-immutable"><i class="fas fa-lock me-1" aria-hidden="true"></i>Nhật ký chỉ đọc</span>
     </div>
 
+    <!-- Bảng hiển thị chi tiết từng bản ghi nhật ký kiểm toán -->
     <div class="vg-shell audit-table-shell">
       <div v-if="loading && !logs.length" class="audit-state">Đang tải nhật ký…</div>
       <div v-else-if="error" class="audit-state text-danger" role="alert">{{ error }}</div>
@@ -116,6 +135,7 @@
       <div v-if="error && logs.length" class="px-3 py-2 text-danger" role="alert">{{ error }}</div>
     </div>
 
+    <!-- Nút phân trang tải thêm (Load More) mỗi lần 50 bản ghi -->
     <div v-if="logs.length < total" class="text-center pt-3">
       <button class="ath-btn-outline" type="button" :disabled="loading" @click="loadLogs(false)">
         {{ loading ? "Đang tải…" : "Tải thêm nhật ký" }}
@@ -129,6 +149,7 @@
 import auditLogService from "@/services/audit-log.service";
 import ToastNotification from "@/components/ToastNotification.vue";
 
+/** Từ điển ánh xạ mã hành động kiểm toán sang nhãn tiếng Việt ngắn gọn */
 const actionLabels = {
   SACH_TAO: "Thêm sách",
   SACH_CAP_NHAT: "Sửa sách",
@@ -157,6 +178,7 @@ const actionLabels = {
   DOCGIA_GO_DANH_SACH_DEN: "Gỡ độc giả khỏi danh sách đen",
 };
 
+/** Từ điển mô tả ý nghĩa nghiệp vụ chi tiết cho từng hành động kiểm toán */
 const actionDescriptions = {
   SACH_TAO: "Thêm một đầu sách vào kho.",
   SACH_CAP_NHAT: "Cập nhật thông tin hoặc số lượng sách.",
@@ -186,6 +208,7 @@ const actionDescriptions = {
   DOCGIA_GO_DANH_SACH_DEN: "Admin duyệt gỡ thẻ và đặt lại số lần vi phạm về 0.",
 };
 
+/** Từ điển ánh xạ tên trường kỹ thuật trong `ChiTiet` sang nhãn hiển thị tiếng Việt */
 const detailLabels = {
   Tu: "Trạng thái trước",
   Den: "Trạng thái sau",
@@ -228,6 +251,7 @@ const detailLabels = {
   GhiChuDocGia: "Ghi chú độc giả",
 };
 
+/** Từ điển ánh xạ mã trạng thái lưu trong DB sang nhãn tiếng Việt */
 const statusLabels = {
   HoatDong: "Hoạt động",
   Khoa: "Đã khóa",
@@ -253,17 +277,23 @@ export default {
       total: 0,
       loading: false,
       error: "",
+      // Các trường bộ lọc truy vấn gửi lên API /api/nhatkykiemtoan
       filters: { MaSach: "", MaDocGia: "", MSNV: "", LoaiDoiTuong: "", HanhDong: "", from: "", to: "" },
     };
   },
   created() { this.loadLogs(true); },
   methods: {
+    /**
+     * Tải danh sách nhật ký kiểm toán từ server (hỗ trợ tải mới từ đầu `reset = true` hoặc tải nối tiếp `reset = false`).
+     * @param {boolean} reset - Nếu true sẽ xóa danh sách hiện tại và tải lại từ trang đầu (`skip = 0`)
+     */
     async loadLogs(reset) {
       if (this.loading) return;
       if (reset) this.logs = [];
       this.loading = true;
       this.error = "";
       try {
+        // Loại bỏ các tham số lọc đang để trống trước khi gọi API
         const params = Object.fromEntries(Object.entries(this.filters).filter(([, value]) => value));
         const result = await auditLogService.getAll({ ...params, limit: 50, skip: reset ? 0 : this.logs.length });
         this.logs = reset ? result.items : [...this.logs, ...result.items];
@@ -274,19 +304,25 @@ export default {
         this.loading = false;
       }
     },
+    /** Xóa toàn bộ bộ lọc và nạp lại danh sách nhật ký mặc định */
     resetFilters() {
       this.filters = { MaSach: "", MaDocGia: "", MSNV: "", LoaiDoiTuong: "", HanhDong: "", from: "", to: "" };
       this.loadLogs(true);
     },
+    /** Lấy nhãn tên hành động tiếng Việt */
     actionLabel(action) { return actionLabels[action] || this.humanizeKey(action) || "Sự kiện khác"; },
+    /** Lấy mô tả chi tiết cho hành động */
     actionDescription(action) { return actionDescriptions[action] || "Ghi nhận thao tác trong hệ thống."; },
+    /** Định dạng thời điểm ghi log theo chuẩn ngày giờ Việt Nam */
     formatDate(value) {
       if (!value) return "—";
       return new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "medium" }).format(new Date(value));
     },
+    /** Chuyển khóa camelCase/snake_case thành chuỗi dễ đọc khi chưa có trong từ điển */
     humanizeKey(key) {
       return String(key || "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim();
     },
+    /** Định dạng giá trị của từng trường trong cột `ChiTiet` (tiền tệ, ngày tháng, boolean, trạng thái) */
     displayValue(value, key = "") {
       if (typeof value === "boolean") {
         if (key === "QuaHan") return value ? "Có, trả quá hạn" : "Không quá hạn";
@@ -300,6 +336,10 @@ export default {
       if (key === "GiaTriBoiThuong" || key === "DonGia") return new Intl.NumberFormat("vi-VN").format(value) + " ₫";
       return String(value);
     },
+    /**
+     * Chuyển đổi đối tượng `ChiTiet` của bản ghi log thành danh sách cặp `{ label, value }` phẳng
+     * để hiển thị trực quan sự thay đổi trạng thái `Tu → Den` và các trường liên quan.
+     */
     detailItems(details) {
       if (!details || typeof details !== "object" || Array.isArray(details)) return [];
       const items = [];

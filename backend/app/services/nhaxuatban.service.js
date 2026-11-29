@@ -1,5 +1,6 @@
 const { ObjectId } = require("mongodb");
 
+/** Các trường được trả về cho client (projection) — chỉ gồm trường CDM của NXB. */
 const publicFields = {
     _id: 1,
     MaNXB: 1,
@@ -18,15 +19,20 @@ const publicFields = {
  *   + MaNXB: String (Mã định danh nhà xuất bản, tự sinh NXB-0001)
  *   + TENNXB: String (Tên nhà xuất bản - CDM)
  *   + DiaChi: String (Địa chỉ trụ sở nhà xuất bản)
+ * Quan hệ: một NXB có nhiều sách (sach.MaNXB tham chiếu nhaxuatban.MaNXB).
  * =========================================================================================
  */
 class NhaXuatBanService {
     constructor(client) {
         this.NhaXuatBan = client.db().collection("nhaxuatban");
+        // Cần collection "sach" để kiểm tra ràng buộc toàn vẹn khi xóa NXB.
         this.Sach = client.db().collection("sach");
     }
 
-    // Tự sinh mã - Completed
+    /**
+     * Sinh mã NXB tiếp theo theo mẫu "NXB-0001".
+     * Cách làm: lấy mã lớn nhất hiện có (sắp xếp giảm dần, limit 1), tách phần số rồi +1.
+     */
     async generateMaNXB() {
         const last = await this.NhaXuatBan.find(
             { MaNXB: { $regex: /^NXB-\d{4}$/ } },
@@ -43,7 +49,10 @@ class NhaXuatBanService {
         return `NXB-${String(nextNum).padStart(4, "0")}`;
     }
 
-    // Lọc và chuẩn hóa dữ liệu - Completed
+    /**
+     * Lọc dữ liệu đầu vào: chỉ lấy TENNXB và DiaChi, ép kiểu chuỗi và cắt khoảng trắng.
+     * Các trường lạ trong payload bị bỏ qua (chống Mass Assignment).
+     */
     extractData(payload) {
         const data = {};
 
@@ -59,7 +68,10 @@ class NhaXuatBanService {
         return data;
     }
 
-    // Thêm nhà xuất bản mới - Completed
+    /**
+     * Thêm NXB mới: bắt buộc có tên, tự sinh MaNXB, ghi thời điểm tạo/cập nhật.
+     * @returns bản ghi NXB vừa tạo (theo publicFields).
+     */
     async create(payload) {
         const data = this.extractData(payload);
         if (!data.TENNXB) {
@@ -74,7 +86,13 @@ class NhaXuatBanService {
         return await this.findById(result.insertedId);
     }
 
-    // Tìm nhà xuất bản, cho phép query - Completed
+    /**
+     * Tìm danh sách NXB với bộ lọc tùy chọn:
+     *   - search : tìm gần đúng (không phân biệt hoa thường) theo tên hoặc mã.
+     *   - tenNxb : tìm gần đúng theo tên.
+     *   - maNxb  : khớp chính xác mã.
+     * Hỗ trợ cả trường cũ "TenNXB" để tương thích dữ liệu trước khi chuẩn hóa sang "TENNXB".
+     */
     async find(filter = {}) {
         const query = {};
         if (filter.search) {
@@ -93,7 +111,10 @@ class NhaXuatBanService {
         return await cursor.toArray();
     }
 
-    // Tìm nhà xuất bản theo id hoặc mã - Completed
+    /**
+     * Tìm một NXB theo ObjectId hoặc MaNXB.
+     * Nếu id có dạng ObjectId hợp lệ thì tìm theo cả hai; ngược lại chỉ tìm theo MaNXB.
+     */
     async findById(id) {
         let query = {};
         if (ObjectId.isValid(id)) {
@@ -104,7 +125,10 @@ class NhaXuatBanService {
         return await this.NhaXuatBan.findOne(query, { projection: publicFields });
     }
 
-    // Cập nhật thông tin nhà xuất bản, tìm theo object id hoặc mã - Completed
+    /**
+     * Cập nhật tên / địa chỉ NXB. Không cho phép sửa MaNXB vì sách đang tham chiếu mã này.
+     * @returns bản ghi sau cập nhật, hoặc null nếu không tìm thấy.
+     */
     async update(id, payload) {
         const data = this.extractData(payload);
         delete data.MaNXB; // Không cho phép sửa MaNXB
@@ -125,7 +149,10 @@ class NhaXuatBanService {
         return result ? this.findById(id) : null;
     }
 
-    // Xóa nhà xuất bản tìm theo mã hoặc object id - Completed
+    /**
+     * Xóa NXB (xóa vật lý). Ràng buộc toàn vẹn: nếu còn bất kỳ sách nào tham chiếu MaNXB
+     * thì từ chối xóa và báo số sách đang liên kết.
+     */
     async delete(id) {
         let filter = {};
         if (ObjectId.isValid(id)) {

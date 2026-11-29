@@ -1,4 +1,12 @@
 <template>
+  <!-- =====================================================================================
+       THANH ĐIỀU HƯỚNG TRÊN CÙNG CỔNG ĐỘC GIẢ (APP HEADER - FRONTEND_USER)
+       Gồm 3 khu vực chính:
+       1. Top Announcement Banner: Dải banner ảnh kệ sách (`/bookshelf.jpg`) kèm tên hệ thống.
+       2. Main Navigation Bar: Logo thương hiệu, menu điều hướng (Tra cứu sách, Hồ sơ cá nhân),
+          chuông thông báo (`NotificationBell`), menu tài khoản độc giả hoặc nút Đăng nhập/Đăng ký.
+       3. Mobile Navigation Drawer: Menu trượt ngang dành cho màn hình nhỏ (< 992px).
+       ===================================================================================== -->
   <header class="header-shell w-100 border-bottom sticky-top shadow-sm"
     style="border-color: var(--paper-border) !important;">
     <!-- Top Announcement Bar (Hero Banner phong cách học thuật hiện đại) -->
@@ -40,13 +48,13 @@
           Tra cứu sách
         </router-link>
 
-        <!-- Hồ sơ cá nhân -->
+        <!-- Hồ sơ cá nhân (Chỉ hiển thị khi độc giả đã đăng nhập) -->
         <router-link v-if="user" to="/profile" class="ath-nav-link text-nowrap d-inline-flex align-items-center"
           active-class="active fw-semibold text-primary bg-light">
           Hồ sơ cá nhân
         </router-link>
 
-        <!-- Dropdown Nghiệp vụ Thủ thư -->
+        <!-- Dropdown Nghiệp vụ Thủ thư (Ở cổng độc giả `isStaffOrAdmin` luôn trả về false để ẩn hoàn toàn) -->
         <div v-if="isStaffOrAdmin" class="dropdown ath-nav-item" ref="managerDropdown">
           <button
             class="ath-nav-link text-nowrap dropdown-toggle bg-transparent border-0 d-inline-flex align-items-center"
@@ -74,7 +82,7 @@
           </div>
         </div>
 
-        <!-- Dropdown Quản trị Hệ thống -->
+        <!-- Dropdown Quản trị Hệ thống (Ở cổng độc giả `isAdmin` luôn trả về false để ẩn hoàn toàn) -->
         <div v-if="isAdmin" class="dropdown ath-nav-item" ref="adminDropdown">
           <button
             class="ath-nav-link text-nowrap dropdown-toggle bg-transparent border-0 d-inline-flex align-items-center fw-bold text-danger"
@@ -102,7 +110,7 @@
 
       <!-- Cột 3: User Account Actions & Mobile Toggle -->
       <div class="header-actions d-flex align-items-center gap-2">
-        <!-- Logged in State -->
+        <!-- Logged in State (Khi đã đăng nhập: hiển thị Chuông thông báo + Dropdown tài khoản độc giả) -->
         <template v-if="user">
           <NotificationBell />
           <div class="dropdown" ref="userDropdown">
@@ -239,12 +247,32 @@
 </template>
 
 <script>
+/**
+ * =========================================================================================
+ * COMPONENT THANH ĐIỀU HƯỚNG CỔNG ĐỘC GIẢ (APP HEADER - FRONTEND_USER)
+ * =========================================================================================
+ * Giữ cấu trúc DOM/CSS đồng nhất với `AppHeader` của `frontend_manage` theo quy chuẩn
+ * Neo-brutalism, nhưng khóa cứng `isStaffOrAdmin = false` và `isAdmin = false` vì cổng
+ * `frontend_user` (3001) chỉ phục vụ Độc giả (`USER`).
+ *
+ * Cơ chế đồng bộ trạng thái đăng nhập:
+ * - Lắng nghe sự kiện tùy chỉnh `auth-user-updated` trên `window` và theo dõi watcher `$route`
+ *   để cập nhật ngay tên độc giả, mã độc giả và ảnh đại diện (`AnhDaiDien`) sau khi đăng nhập,
+ *   đăng xuất hoặc chỉnh sửa hồ sơ ở `/profile`.
+ * =========================================================================================
+ */
 import authService from "../services/auth.service";
 import NotificationBell from "./NotificationBell.vue";
 
 export default {
   name: "AppHeader",
   components: { NotificationBell },
+  /**
+   * Trạng thái nội bộ của Header:
+   * - `user`: Hồ sơ độc giả đang đăng nhập đọc từ `localStorage`.
+   * - `isMenuOpen` / `isMobileNavOpen`: Trạng thái đóng/mở menu tài khoản và menu mobile.
+   * - `avatarLoadError`: Cờ đánh dấu khi ảnh đại diện bị lỗi tải để fallback về icon mặc định.
+   */
   data() {
     return {
       authService,
@@ -257,6 +285,12 @@ export default {
     };
   },
   computed: {
+    /**
+     * Chuẩn hóa URL ảnh đại diện của độc giả:
+     * - Chấp nhận URL tuyệt đối `https://...` (ví dụ ảnh trên Cloudinary hoặc Google Avatar).
+     * - Chặn các scheme lạ hoặc protocol-relative URL (`//...`) để phòng chống SSRF/XSS.
+     * - Tự động nối với `VITE_API_URL` nếu là đường dẫn tương đối `/uploads/...` từ hệ thống cũ.
+     */
     profileAvatarUrl() {
       if (this.avatarLoadError) return "";
       let path = this.user?.AnhDaiDien;
@@ -268,15 +302,19 @@ export default {
       }
       return `${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}${path}`;
     },
+    /** Lấy họ tên hiển thị của độc giả hiện tại. */
     displayName() {
       return authService.getDisplayName(this.user);
     },
+    /** Cổng Độc Giả (`frontend_user`) luôn ẩn menu Thủ thư. */
     isStaffOrAdmin() {
       return false;
     },
+    /** Cổng Độc Giả (`frontend_user`) luôn ẩn menu Quản trị viên. */
     isAdmin() {
       return false;
     },
+    /** Kiểm tra xem đường dẫn hiện tại có thuộc nhóm trang quản lý kho/mượn trả không. */
     isManagerActive() {
       return (
         this.$route.path.startsWith("/manager/borrows") ||
@@ -284,20 +322,27 @@ export default {
         this.$route.path.startsWith("/manager/publishers")
       );
     },
+    /** Kiểm tra xem đường dẫn hiện tại có thuộc nhóm trang admin không. */
     isAdminActive() {
       return this.$route.path.startsWith("/admin");
     },
   },
+  /**
+   * Khi khởi tạo component: đọc thông tin user từ `localStorage` và đăng ký các event listener
+   * để tự đóng dropdown khi click ra ngoài hoặc tự cập nhật khi thông tin user thay đổi.
+   */
   created() {
     this.checkUser();
     document.addEventListener("click", this.handleDocumentClick);
     window.addEventListener("auth-user-updated", this.handleAuthUserUpdated);
   },
+  /** Dọn dẹp các event listener trên `document` và `window` trước khi hủy component. */
   beforeUnmount() {
     document.removeEventListener("click", this.handleDocumentClick);
     window.removeEventListener("auth-user-updated", this.handleAuthUserUpdated);
   },
   watch: {
+    /** Mỗi khi chuyển route: đồng bộ lại `user` và đóng tất cả menu dropdown/drawer đang mở. */
     $route() {
       this.checkUser();
       this.isMenuOpen = false;
@@ -307,32 +352,38 @@ export default {
     },
   },
   methods: {
+    /** Đọc lại thông tin độc giả từ `authService` và reset cờ lỗi ảnh đại diện. */
     checkUser() {
       this.user = authService.getUser();
       this.avatarLoadError = false;
     },
+    /** Xử lý sự kiện `auth-user-updated` được phát ra từ `authService.setUser()` hoặc `logout()`. */
     handleAuthUserUpdated(event) {
       this.user = event.detail || authService.getUser();
       this.avatarLoadError = false;
     },
+    /** Bật/tắt menu dropdown tài khoản độc giả ở góc phải Header. */
     toggleMenu(e) {
       e.stopPropagation();
       this.isManagerMenuOpen = false;
       this.isAdminMenuOpen = false;
       this.isMenuOpen = !this.isMenuOpen;
     },
+    /** Bật/tắt menu dropdown nghiệp vụ thủ thư. */
     toggleManagerMenu(e) {
       e.stopPropagation();
       this.isMenuOpen = false;
       this.isAdminMenuOpen = false;
       this.isManagerMenuOpen = !this.isManagerMenuOpen;
     },
+    /** Bật/tắt menu dropdown quản trị hệ thống. */
     toggleAdminMenu(e) {
       e.stopPropagation();
       this.isMenuOpen = false;
       this.isManagerMenuOpen = false;
       this.isAdminMenuOpen = !this.isAdminMenuOpen;
     },
+    /** Đóng các dropdown khi người dùng nhấp chuột ra bên ngoài vùng chứa dropdown. */
     handleDocumentClick(e) {
       if (
         this.$refs.userDropdown &&
@@ -353,6 +404,7 @@ export default {
         this.isAdminMenuOpen = false;
       }
     },
+    /** Thực hiện đăng xuất tài khoản độc giả, xóa phiên làm việc và điều hướng về `/login`. */
     handleLogout() {
       authService.logout();
       this.user = null;
