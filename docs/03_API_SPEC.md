@@ -35,7 +35,7 @@ Các yêu cầu trên là mục tiêu triển khai, không mô tả rằng hệ 
 - Không trả trường `MatKhau` trong response vì đây là dữ liệu xác thực nhạy cảm.
 - Các lớp bao giao thức như `message`, `data`, `token` và response do MoMo quy định không phải trường collection, nên giữ nguyên.
 - Response phiếu mượn chỉ gồm trường của collection `theodoimuonsach`, không nhúng thông tin sách, độc giả hoặc nhân viên.
-- Metadata `deleted`, `DeletedAt`, `DeletedBy` không có trong response tài nguyên hoạt động. Chỉ Admin dùng `includeDeleted=true` ở danh sách sách, độc giả hoặc nhân viên để xem bản ghi đã xóa mềm; metadata chỉ xuất hiện trên các bản ghi đã xóa trong danh sách Admin. Nhật ký dùng schema tiếng Việt riêng của `nhatkykiemtoan`.
+- Metadata `DaXoa`, `ThoiGianXoa`, `MaNguoiXoa` không có trong response tài nguyên hoạt động. Chỉ Admin dùng `includeDeleted=true` ở danh sách sách, độc giả hoặc nhân viên để xem bản ghi đã xóa mềm; metadata chỉ xuất hiện trên các bản ghi đã xóa trong danh sách Admin. Nhật ký dùng schema tiếng Việt riêng của `nhatkykiemtoan`.
 
 ---
 
@@ -54,8 +54,8 @@ Các yêu cầu trên là mục tiêu triển khai, không mô tả rằng hệ 
 ### 📌 `POST /api/auth/google` (Đăng nhập độc giả bằng Google)
 * **Quyền truy cập**: Public, có rate limit; chỉ dùng đăng nhập độc giả.
 * **Request Body**: `{ "idToken": "<Google Identity Services ID Token>" }`; endpoint chỉ chấp nhận trường `idToken`.
-* **Xử lý**: Backend xác minh ID Token bằng `GOOGLE_CLIENT_ID`, gồm chữ ký, issuer, audience, hạn dùng và email đã xác minh. Hồ sơ được tìm bằng `GoogleId`; hồ sơ độc giả cũ chỉ được liên kết theo email đã xác minh nếu email khớp duy nhất và chưa liên kết với Google ID khác. Nếu chưa có hồ sơ phù hợp, tạo hồ sơ `USER` mới; không tạo số điện thoại hoặc mật khẩu giả. Hồ sơ đã xóa mềm không được đăng nhập. Nếu độc giả có `TrangThaiThe = "Khoa"`, trả HTTP 403 và không cấp JWT.
-* **Response (200 OK)**: `{ message, token, data }`; JWT có `type: reader`, `role: USER`; `data` không có `MatKhau`, `GoogleId`, ID Token hay secret.
+* **Xử lý**: Backend xác minh ID Token bằng `GOOGLE_CLIENT_ID`, gồm chữ ký, issuer, audience, hạn dùng và email đã xác minh. Hồ sơ được tìm bằng `MaTaiKhoanGoogle`; hồ sơ độc giả cũ chỉ được liên kết theo email đã xác minh nếu email khớp duy nhất và chưa liên kết với Google ID khác. Nếu chưa có hồ sơ phù hợp, tạo hồ sơ `USER` mới; không tạo số điện thoại hoặc mật khẩu giả. Hồ sơ đã xóa mềm không được đăng nhập. Nếu độc giả có `TrangThaiThe = "Khoa"`, trả HTTP 403 và không cấp JWT.
+* **Response (200 OK)**: `{ message, token, data }`; JWT có `type: reader`, `role: USER`; `data` không có `MatKhau`, `MaTaiKhoanGoogle`, ID Token hay secret.
 * **Lỗi**: HTTP 400 với ID Token thiếu/sai kiểu hoặc trường không cho phép; HTTP 401 với token không hợp lệ; HTTP 403 với hồ sơ đã xóa mềm hoặc tài khoản độc giả đang `Khoa`; HTTP 409 khi email/định danh xung đột; HTTP 503 khi chưa cấu hình Client ID.
 
 ### 📌 `POST /api/auth/staff-login` (Đăng nhập cổng nhân viên)
@@ -112,7 +112,7 @@ Các yêu cầu trên là mục tiêu triển khai, không mô tả rằng hệ 
 ### Cập nhật hồ sơ nhân viên (`PUT /api/nhanvien/:id`)
 * **Quyền truy cập**: Nhân viên hoặc quản trị viên đã đăng nhập; chỉ được cập nhật hồ sơ có `_id` hoặc `MSNV` khớp với danh tính trong JWT.
 * **Trường được phép sửa**: `HoTenNV`, `SoDienThoai`, `DiaChi`; ảnh `AnhDaiDien` được gửi bằng multipart file và backend chuyển lên Cloudinary. Không cho phép sửa `MSNV`, `ChucVu` hoặc `MatKhau`.
-* **Response**: `{ "message": "...", "data": { ... } }`; `data` chỉ gồm các trường nhân viên trong CDM, có URL ảnh nhưng không chứa `MatKhau` hoặc `AnhDaiDienPublicId`.
+* **Response**: `{ "message": "...", "data": { ... } }`; `data` chỉ gồm các trường nhân viên trong CDM, có URL ảnh nhưng không chứa `MatKhau` hoặc `MaAnhCloudinary`.
 
 ### Danh sách nhân viên (`GET /api/nhanvien`)
 * **Quyền truy cập**: Chỉ `ADMIN` (JWT nhân viên có chức vụ ADMIN); STAFF/USER bị từ chối.
@@ -131,11 +131,11 @@ Các yêu cầu trên là mục tiêu triển khai, không mô tả rằng hệ 
 
 ## 2. Quản Lý Sách (`/api/sach`)
 
-* `GET /api/sach`: Lấy danh sách sách đang hoạt động (mặc định ẩn `deleted=true`; hỗ trợ `?search=...&maNxb=...&maTheLoai=TL-0002&availableOnly=true`).
+* `GET /api/sach`: Lấy danh sách sách đang hoạt động (mặc định ẩn `DaXoa=true`; hỗ trợ `?search=...&maNxb=...&maTheLoai=TL-0002&availableOnly=true`).
 * `GET /api/sach/:id`: Chi tiết sách đang hoạt động theo ObjectId hoặc `MaSach`; sách đã xóa mềm trả 404.
-* `GET /api/sach?includeDeleted=true`: [Admin] Lấy danh sách sách đã xóa mềm; response kèm `deleted`, `DeletedAt`, `DeletedBy` để quản trị/phục hồi.
+* `GET /api/sach?includeDeleted=true`: [Admin] Lấy danh sách sách đã xóa mềm; response kèm `DaXoa`, `ThoiGianXoa`, `MaNguoiXoa` để quản trị/phục hồi.
 * `POST /api/sach`: [STAFF/ADMIN] Thêm sách mới (`TenSach`, `DonGia`, `SoQuyen`, `NamXuatBan`, `MaNXB`, `MaTheLoai`, `TacGia`, `MoTa`); ảnh bìa `HinhAnh` được gửi bằng multipart file. Backend xác minh JPEG/PNG/WebP tối đa 5 MiB rồi tải ảnh lên Cloudinary. `MaTheLoai` bắt buộc và phải tồn tại trong danh mục. Tự động sinh `MaSach: SACH-000001`.
-* `PUT /api/sach/:id`: [STAFF/ADMIN] Cập nhật thông tin sách/điều chỉnh tồn kho; nếu thay ảnh, gửi multipart file `HinhAnh`. Response chỉ trả URL ảnh, không trả `HinhAnhPublicId`.
+* `PUT /api/sach/:id`: [STAFF/ADMIN] Cập nhật thông tin sách/điều chỉnh tồn kho; nếu thay ảnh, gửi multipart file `HinhAnh`. Response chỉ trả URL ảnh, không trả `MaAnhCloudinary`.
 * `GET /api/theloai`: Danh mục thể loại công khai (`_id`, `MaTheLoai`, `TenTheLoai`, `MoTa`); danh mục mặc định được khởi tạo idempotent.
 * `DELETE /api/sach/:id`: [STAFF/ADMIN] Xóa mềm; chặn nếu sách đang có phiếu `DangMuon`, `ChoDuyet` hoặc `ChoNhan`; document được giữ lại và actor được ghi log.
 * `PUT /api/sach/:id/restore`: [Admin] Khôi phục sách đã xóa mềm về danh mục hoạt động; log người thực hiện.
@@ -146,8 +146,8 @@ Các yêu cầu trên là mục tiêu triển khai, không mô tả rằng hệ 
 
 * `GET /api/nhaxuatban`: Danh sách NXB trong hệ thống.
 * `GET /api/nhaxuatban/:id`: Chi tiết NXB theo ObjectId hoặc `MaNXB`.
-* `POST /api/nhaxuatban`: [Manager/Admin] Thêm NXB mới (`TENNXB`, `DiaChi`). Tự động sinh `MaNXB: NXB-0001`.
-* `PUT /api/nhaxuatban/:id`: [Manager/Admin] Cập nhật thông tin NXB; body chỉ nhận `TENNXB`, `DiaChi` (không gửi `_id`/`MaNXB`, mã được giữ nguyên).
+* `POST /api/nhaxuatban`: [Manager/Admin] Thêm NXB mới (`TenNXB`, `DiaChi`). Tự động sinh `MaNXB: NXB-0001`.
+* `PUT /api/nhaxuatban/:id`: [Manager/Admin] Cập nhật thông tin NXB; body chỉ nhận `TenNXB`, `DiaChi` (không gửi `_id`/`MaNXB`, mã được giữ nguyên).
 * `DELETE /api/nhaxuatban/:id`: [Manager/Admin] Xóa NXB (Chặn xóa nếu còn sách trong kho tham chiếu).
 
 ---
@@ -164,9 +164,9 @@ Các yêu cầu trên là mục tiêu triển khai, không mô tả rằng hệ 
 - API không nhận nội dung/người nhận từ client và không cung cấp xóa thông báo. Backend tạo thông báo cho thay đổi trạng thái thẻ độc giả, duyệt/từ chối/trả/báo mất phiếu mượn, lúc Admin tạo nhân viên và khi hồ sơ ứng tuyển được duyệt.
 - Response GET: `{ "data": [{ "_id", "LoaiNguoiNhan", "MaNguoiNhan", "LoaiThongBao", "TieuDe", "NoiDung", "MaThamChieu", "DaDoc", "ThoiGian" }], "unreadCount": 2 }`. `MaNguoiNhan` là `MaDocGia` khi `LoaiNguoiNhan=docgia` hoặc `MSNV` khi `LoaiNguoiNhan=nhanvien`; không dùng ObjectId hồ sơ làm tham chiếu người nhận. Đây là schema riêng của collection hỗ trợ.
 * `GET /api/docgia/:id`: Xem hồ sơ độc giả theo `_id`, `MaDocGia` hoặc `DienThoai`; hồ sơ đã xóa mềm trả 404.
-* `GET /api/docgia?includeDeleted=true`: [ADMIN] Xem cả hồ sơ đã xóa mềm; metadata `deleted`, `DeletedAt`, `DeletedBy` chỉ trả trên hồ sơ đã xóa.
+* `GET /api/docgia?includeDeleted=true`: [ADMIN] Xem cả hồ sơ đã xóa mềm; metadata `DaXoa`, `ThoiGianXoa`, `MaNguoiXoa` chỉ trả trên hồ sơ đã xóa.
 * `POST /api/docgia`: Tạo hồ sơ độc giả mới.
-* `PUT /api/docgia/:id`: [Độc giả đã đăng nhập] Cập nhật hồ sơ của chính mình; xác thực JWT và chỉ cho phép sửa `HoLot`, `Ten`, `NgaySinh`, `Phai`, `DiaChi`, `DienThoai`; ảnh đại diện được gửi dưới dạng multipart file `AnhDaiDien` và được chuyển backend sang Cloudinary. Tài khoản Google chưa có `DienThoai` được phép bỏ qua trường này khi cập nhật hồ sơ/ảnh; số điện thoại được bổ sung hoặc thay đổi phải đúng định dạng và chưa được tài khoản khác sử dụng. Nếu hồ sơ đã có số điện thoại thì không được xóa số đó. Không cho phép sửa mã độc giả, mật khẩu, vai trò, trạng thái thẻ hoặc số lần vi phạm. Response chỉ có URL ảnh, không có `AnhDaiDienPublicId`.
+* `PUT /api/docgia/:id`: [Độc giả đã đăng nhập] Cập nhật hồ sơ của chính mình; xác thực JWT và chỉ cho phép sửa `HoLot`, `Ten`, `NgaySinh`, `Phai`, `DiaChi`, `DienThoai`; ảnh đại diện được gửi dưới dạng multipart file `AnhDaiDien` và được chuyển backend sang Cloudinary. Tài khoản Google chưa có `DienThoai` được phép bỏ qua trường này khi cập nhật hồ sơ/ảnh; số điện thoại được bổ sung hoặc thay đổi phải đúng định dạng và chưa được tài khoản khác sử dụng. Nếu hồ sơ đã có số điện thoại thì không được xóa số đó. Không cho phép sửa mã độc giả, mật khẩu, vai trò, trạng thái thẻ hoặc số lần vi phạm. Response chỉ có URL ảnh, không có `MaAnhCloudinary`.
 * `PUT /api/docgia/:id/lock`: [Super Admin] Khóa khẩn cấp thẻ đang hoạt động (`HoatDong` → `Khoa`), không thay đổi `SoLanViPham`.
 * `PUT /api/docgia/:id/unblock`: [Super Admin] Chỉ mở khóa thẻ trạng thái `Khoa`; giữ nguyên `SoLanViPham`. Nếu đã đạt 3 lần vi phạm, trạng thái sau mở khóa là `DanhSachDen`.
 * `PUT /api/docgia/:id/reinstate`: [Super Admin] Xét gỡ khỏi Danh sách đen bằng thao tác riêng (`DanhSachDen` → `HoatDong`) và đặt `SoLanViPham = 0` cho chu kỳ tiếp theo; ghi sự kiện `DOCGIA_GO_DANH_SACH_DEN` với giá trị trước/sau vào `nhatkykiemtoan`. Không dùng thay cho mở khóa khẩn cấp.
@@ -261,10 +261,10 @@ Các yêu cầu trên là mục tiêu triển khai, không mô tả rằng hệ 
 Tích hợp cổng thanh toán **PayOS Merchant API v2** (`https://api-merchant.payos.vn/v2/payment-requests`), ký số HMAC-SHA256 bằng `PAYOS_CHECKSUM_KEY` tại backend. Tuyệt đối không lộ `PAYOS_API_KEY` hoặc `PAYOS_CHECKSUM_KEY` ra frontend.
 
 * `POST /api/payment/payos/create`: [USER] Nhận `{ "borrowId": "...", "ghiChu": "...", "forceNew": false }`. Chỉ chủ phiếu được thực hiện. Nếu phiếu đang `DangMuon`, tự động báo mất (`MatSach`, tính `GiaTriBoiThuong = Sach.DonGia`) rồi tạo link thanh toán & mã VietQR trên PayOS, lưu vào `giaodichboithuong` với `TrangThaiDuyet = "ChoChuyenKhoan"`, ghi audit `PHIEU_TAO_MA_PAYOS`.
-* `GET /api/payment/payos/borrow/:borrowId`: [USER sở hữu phiếu hoặc STAFF/ADMIN] Lấy giao dịch đền bù mới nhất của phiếu mượn; nếu `TrangThaiPayOS = "PENDING"`, backend tự động đồng bộ trạng thái từ PayOS API.
+* `GET /api/payment/payos/borrow/:borrowId`: [USER sở hữu phiếu hoặc STAFF/ADMIN] Lấy giao dịch đền bù mới nhất của phiếu mượn; nếu `TrangThaiCongThanhToan = "PENDING"`, backend tự động đồng bộ trạng thái từ PayOS API.
 * `PUT /api/payment/payos/borrow/:borrowId/confirm`: [USER sở hữu phiếu] Độc giả xác nhận đã chuyển khoản đền bù; backend đồng bộ trạng thái PayOS, chuyển `TrangThaiDuyet` sang `"ChoDuyet"`, ghi audit `PHIEU_XAC_NHAN_CK_PAYOS` và gửi thông báo tới Quản trị viên / Thủ thư.
 * `POST /api/payment/payos/order/:orderCode/sync`: [USER] Đồng bộ trạng thái khi độc giả quay về từ `returnUrl` của trang thanh toán PayOS (`/profile?payos=paid&orderCode=...`).
-* `POST /api/payment/payos/webhook`: [Public Webhook từ PayOS] Xác minh chữ ký HMAC-SHA256 của PayOS; khi `code === "00"`, cập nhật `TrangThaiPayOS = "PAID"`, `XacMinhTuDong = true`, chuyển `TrangThaiDuyet = "ChoDuyet"` và thông báo cho Quản trị viên.
+* `POST /api/payment/payos/webhook`: [Public Webhook từ PayOS] Xác minh chữ ký HMAC-SHA256 của PayOS; khi `code === "00"`, cập nhật `TrangThaiCongThanhToan = "PAID"`, `XacMinhTuDong = true`, chuyển `TrangThaiDuyet = "ChoDuyet"` và thông báo cho Quản trị viên.
 * `GET /api/payment/payos/transactions`: [USER xem của mình / STAFF, ADMIN xem toàn bộ] Hỗ trợ `?latestPerBorrow=true&trangThaiDuyet=ChoDuyet`.
 * `PUT /api/payment/payos/transactions/:id/approve`: [STAFF/ADMIN] Duyệt xác nhận hoàn tất đền bù mất sách (`TrangThaiDuyet = "DaDuyet"`), lưu `NguoiDuyet = MSNV`, ghi audit `PHIEU_DUYET_DEN_BU` và thông báo cho độc giả.
 * `PUT /api/payment/payos/transactions/:id/reject`: [STAFF/ADMIN] Từ chối yêu cầu đền bù kèm `{ "lyDo": "..." }` (tối đa 500 ký tự), cập nhật `TrangThaiDuyet = "TuChoi"`, ghi audit `PHIEU_TU_CHOI_DEN_BU` và thông báo cho độc giả.
@@ -278,3 +278,8 @@ Tích hợp cổng thanh toán **PayOS Merchant API v2** (`https://api-merchant.
   - Truy vấn thời gian thực danh mục sách đang hoạt động (`sach`), danh mục thể loại (`theloai`), nhà xuất bản (`nhaxuatban`) và thông tin phiên hiện tại (hồ sơ độc giả, các phiếu mượn, giao dịch đền bù PayOS nếu là `USER`; hoặc thống kê vận hành nếu là `STAFF`/`ADMIN`).
   - Gọi cố định Gemini API HTTPS (`GEMINI_API_URL` thuộc `generativelanguage.googleapis.com` với `GEMINI_API_KEY`); có cơ chế tri thức nội bộ dự phòng (Local Library Knowledge Engine) khi kết nối ngoài gián đoạn để luôn tư vấn chính xác sách, thể loại, mô tả nội dung và quy định website.
   - Trả về `{ "message": "...", "data": { "reply": "...", "source": "gemini" | "library_knowledge_engine", "suggestedBooks": [...], "timestamp": "..." } }`.
+
+
+## Quy ước tên trường dữ liệu
+
+Các trường dữ liệu trả về trong `data` tuân thủ tên tiếng Việt của collection, gồm metadata xóa mềm `DaXoa`, `ThoiGianXoa`, `MaNguoiXoa` và trường NXB `TenNXB`. Collection thu hồi JWT là `phienbithuhoi`. Giao dịch bồi thường trả các trường như `MaDonThanhToan`, `UrlThanhToan`, `TrangThaiCongThanhToan`; tên thuộc tính trong request/response gửi trực tiếp với PayOS vẫn theo hợp đồng PayOS. `CreatedAt` và `UpdatedAt` được giữ nguyên theo quy ước dự án.

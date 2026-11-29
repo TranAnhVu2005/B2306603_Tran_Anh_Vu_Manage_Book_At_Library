@@ -79,7 +79,7 @@ class SachService {
         }
         if (payload.TacGia !== undefined) data.TacGia = String(payload.TacGia).trim();
         if (payload.HinhAnh !== undefined) data.HinhAnh = String(payload.HinhAnh).trim();
-        if (payload.HinhAnhPublicId !== undefined) data.HinhAnhPublicId = String(payload.HinhAnhPublicId).trim();
+        if (payload.MaAnhCloudinary !== undefined) data.MaAnhCloudinary = String(payload.MaAnhCloudinary).trim();
         if (payload.MoTa !== undefined) data.MoTa = String(payload.MoTa).trim();
         if (payload.NguonGoc !== undefined) data.NguonGoc = String(payload.NguonGoc).trim();
 
@@ -101,7 +101,7 @@ class SachService {
      * Thêm đầu sách mới vào kho:
      *   - Kiểm tra bắt buộc Tên sách, Đơn giá (>= 0), Số quyển (>= 0), NXB, Thể loại, Tác giả.
      *   - Xác minh khóa ngoại `MaNXB` (nhaxuatban) và `MaTheLoai` (theloai) phải tồn tại.
-     *   - Tự sinh `MaSach`, gán `deleted = false` và ghi nhật ký `BOOK_CREATED`.
+     *   - Tự sinh `MaSach`, gán `DaXoa = false` và ghi nhật ký `BOOK_CREATED`.
      */
     async create(payload, actor = {}) {
         const data = this.extractData(payload, true);
@@ -128,7 +128,7 @@ class SachService {
         }
 
         data.MaSach = await this.generateMaSach();
-        data.deleted = false;
+        data.DaXoa = false;
         data.CreatedAt = new Date();
         data.UpdatedAt = new Date();
 
@@ -137,20 +137,20 @@ class SachService {
             action: "BOOK_CREATED", entityType: "book", entityId: data.MaSach,
             MaSach: data.MaSach, TenSach: data.TenSach,
             actorType: actor.type, actorId: actor.username,
-            Details: { createdFields: Object.keys(data).filter((field) => !["_id", "CreatedAt", "UpdatedAt", "deleted", "HinhAnhPublicId"].includes(field)) },
+            Details: { createdFields: Object.keys(data).filter((field) => !["_id", "CreatedAt", "UpdatedAt", "DaXoa", "MaAnhCloudinary"].includes(field)) },
         });
         return await this.findById(result.insertedId);
     }
 
     /**
      * Tìm kiếm & lọc danh sách sách:
-     *   - Mặc định ẩn sách đã xóa mềm (`deleted: { $ne: true }`); nếu `includeDeleted === "true"`
+     *   - Mặc định ẩn sách đã xóa mềm (`DaXoa: { $ne: true }`); nếu `includeDeleted === "true"`
      *     (chỉ Admin được gọi từ controller) thì trả sách đã xóa mềm kèm metadata xóa.
      *   - Hỗ trợ lọc theo `tenSach`, `tacGia`, `maNxb`, `maTheLoai`, `availableOnly` (`SoQuyen > 0`) và `search`.
      */
     async find(filter = {}) {
         const includeDeleted = filter.includeDeleted === "true";
-        const query = includeDeleted ? { deleted: true } : { deleted: { $ne: true } };
+        const query = includeDeleted ? { DaXoa: true } : { DaXoa: { $ne: true } };
         if (filter.tenSach) {
             query.TenSach = { $regex: new RegExp(filter.tenSach, "i") };
         }
@@ -171,7 +171,7 @@ class SachService {
             query.$or = [{ TenSach: regex }, { TacGia: regex }, { MaSach: regex }];
         }
 
-        const projection = includeDeleted ? { ...publicFields, deleted: 1, DeletedAt: 1, DeletedBy: 1 } : publicFields;
+        const projection = includeDeleted ? { ...publicFields, DaXoa: 1, ThoiGianXoa: 1, MaNguoiXoa: 1 } : publicFields;
         const cursor = await this.Sach.find(query, { projection }).sort({ CreatedAt: -1, _id: -1 });
         return await cursor.toArray();
     }
@@ -184,14 +184,14 @@ class SachService {
         } else {
             query = { MaSach: id };
         }
-        return await this.Sach.findOne({ ...query, deleted: { $ne: true } }, { projection: publicFields });
+        return await this.Sach.findOne({ ...query, DaXoa: { $ne: true } }, { projection: publicFields });
     }
 
     async findImageMetadata(id) {
         const query = ObjectId.isValid(id)
-            ? { $or: [{ _id: new ObjectId(id) }, { MaSach: id }], deleted: { $ne: true } }
-            : { MaSach: id, deleted: { $ne: true } };
-        return this.Sach.findOne(query, { projection: { _id: 1, HinhAnhPublicId: 1 } });
+            ? { $or: [{ _id: new ObjectId(id) }, { MaSach: id }], DaXoa: { $ne: true } }
+            : { MaSach: id, DaXoa: { $ne: true } };
+        return this.Sach.findOne(query, { projection: { _id: 1, MaAnhCloudinary: 1 } });
     }
 
     /**
@@ -228,16 +228,16 @@ class SachService {
             filter = { MaSach: id };
         }
 
-        const current = await this.Sach.findOne({ ...filter, deleted: { $ne: true } });
+        const current = await this.Sach.findOne({ ...filter, DaXoa: { $ne: true } });
         if (!current) return null;
         const changes = {};
         for (const [key, value] of Object.entries(data)) {
-            if (key === "UpdatedAt" || key === "HinhAnhPublicId" || JSON.stringify(current[key]) === JSON.stringify(value)) continue;
+            if (key === "UpdatedAt" || key === "MaAnhCloudinary" || JSON.stringify(current[key]) === JSON.stringify(value)) continue;
             changes[key] = { from: current[key] ?? null, to: value };
         }
 
         const result = await this.Sach.findOneAndUpdate(
-            { _id: current._id, deleted: { $ne: true } },
+            { _id: current._id, DaXoa: { $ne: true } },
             { $set: data },
             { returnDocument: "after" }
         );
@@ -252,7 +252,7 @@ class SachService {
     }
 
     /**
-     * Xóa mềm sách (`deleted: true`, `DeletedAt`, `DeletedBy`) để giữ nguyên lịch sử mượn.
+     * Xóa mềm sách (`DaXoa: true`, `ThoiGianXoa`, `MaNguoiXoa`) để giữ nguyên lịch sử mượn.
      * Từ chối xóa nếu sách đang có phiếu ở trạng thái `DangMuon`, `ChoDuyet` hoặc `ChoNhan`.
      * Ghi nhật ký `BOOK_SOFT_DELETED`.
      */
@@ -264,7 +264,7 @@ class SachService {
             filter = { MaSach: id };
         }
 
-        const current = await this.Sach.findOne({ ...filter, deleted: { $ne: true } });
+        const current = await this.Sach.findOne({ ...filter, DaXoa: { $ne: true } });
         if (!current) return null;
 
         // Ràng buộc toàn vẹn: Không xóa nếu sách đang có người mượn hoặc chờ duyệt
@@ -279,8 +279,8 @@ class SachService {
 
         const deletedAt = new Date();
         const result = await this.Sach.updateOne(
-            { _id: current._id, deleted: { $ne: true } },
-            { $set: { deleted: true, DeletedAt: deletedAt, DeletedBy: String(actor.username || ""), UpdatedAt: deletedAt } }
+            { _id: current._id, DaXoa: { $ne: true } },
+            { $set: { DaXoa: true, ThoiGianXoa: deletedAt, MaNguoiXoa: String(actor.username || ""), UpdatedAt: deletedAt } }
         );
         if (!result.modifiedCount) return null;
         await this.AuditLog.record({
@@ -291,18 +291,18 @@ class SachService {
         return { MaSach: current.MaSach };
     }
 
-    /** ADMIN khôi phục sách đã xóa mềm về danh mục hoạt động (`deleted: false`) và ghi nhật ký `BOOK_RESTORED`. */
+    /** ADMIN khôi phục sách đã xóa mềm về danh mục hoạt động (`DaXoa: false`) và ghi nhật ký `BOOK_RESTORED`. */
     async restore(id, actor = {}) {
         const filter = ObjectId.isValid(id)
-            ? { $or: [{ _id: new ObjectId(id) }, { MaSach: id }], deleted: true }
-            : { MaSach: id, deleted: true };
+            ? { $or: [{ _id: new ObjectId(id) }, { MaSach: id }], DaXoa: true }
+            : { MaSach: id, DaXoa: true };
         const current = await this.Sach.findOne(filter);
         if (!current) return null;
 
         const restoredAt = new Date();
         const result = await this.Sach.updateOne(
-            { _id: current._id, deleted: true },
-            { $set: { deleted: false, UpdatedAt: restoredAt }, $unset: { DeletedAt: "", DeletedBy: "" } }
+            { _id: current._id, DaXoa: true },
+            { $set: { DaXoa: false, UpdatedAt: restoredAt }, $unset: { ThoiGianXoa: "", MaNguoiXoa: "" } }
         );
         if (!result.modifiedCount) return null;
         await this.AuditLog.record({

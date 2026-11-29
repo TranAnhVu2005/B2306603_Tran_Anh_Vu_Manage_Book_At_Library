@@ -285,7 +285,7 @@ export default {
     publisherFilterOptions() {
       return [
         { value: "all", label: "Tất cả NXB" },
-        ...this.publishers.map((publisher) => ({ value: publisher.MaNXB, label: publisher.TENNXB })),
+        ...this.publishers.map((publisher) => ({ value: publisher.MaNXB, label: publisher.TenNXB })),
       ];
     },
     /** Tạo mảng tùy chọn Thể loại cho component `CatalogFilterSelect`. */
@@ -385,7 +385,7 @@ export default {
   methods: {
     /** Tra cứu tên Nhà xuất bản từ `MaNXB`. */
     getPublisherName(maNxb) {
-      return this.publishers.find((publisher) => publisher.MaNXB === maNxb)?.TENNXB || "";
+      return this.publishers.find((publisher) => publisher.MaNXB === maNxb)?.TenNXB || "";
     },
     /** Tra cứu tên Thể loại từ `MaTheLoai`. */
     getGenreName(code) {

@@ -63,7 +63,7 @@ exports.create = async (req, res, next) => {
         if (req.file) {
             uploadedAvatar = await CloudinaryService.uploadImage(req.file, "library/avatars");
             req.body.AnhDaiDien = uploadedAvatar.secureUrl;
-            req.body.AnhDaiDienPublicId = uploadedAvatar.publicId;
+            req.body.MaAnhCloudinary = uploadedAvatar.publicId;
         }
         const result = await service.create(req.body);
         return res.status(201).json({
@@ -148,7 +148,7 @@ exports.update = async (req, res, next) => {
         if (req.file) {
             uploadedAvatar = await CloudinaryService.uploadImage(req.file, "library/avatars");
             req.body.AnhDaiDien = uploadedAvatar.secureUrl;
-            req.body.AnhDaiDienPublicId = uploadedAvatar.publicId;
+            req.body.MaAnhCloudinary = uploadedAvatar.publicId;
         }
 
         const result = await service.update(req.params.id, req.body);
@@ -157,8 +157,8 @@ exports.update = async (req, res, next) => {
             return next(new ApiError(404, "Không tìm thấy độc giả để cập nhật."));
         }
         // Dọn dẹp ảnh đại diện cũ trên Cloudinary sau khi DB đã lưu URL ảnh mới thành công
-        if (previousAvatar?.AnhDaiDienPublicId) {
-            await deleteAvatarIfUnreferenced(previousAvatar.AnhDaiDienPublicId);
+        if (previousAvatar?.MaAnhCloudinary) {
+            await deleteAvatarIfUnreferenced(previousAvatar.MaAnhCloudinary);
         }
         return res.json({
             message: "Cập nhật hồ sơ độc giả thành công.",
@@ -283,7 +283,7 @@ exports.reinstate = async (req, res, next) => {
 
 /**
  * Xử lý DELETE `/api/docgia/:id` — Quản trị viên xóa mềm (`soft delete`) hồ sơ độc giả.
- * - Nghiệp vụ: Đánh dấu `deleted: true`, lưu thời điểm `DeletedAt` và người xóa `DeletedBy`, tăng `PhienBanToken`
+ * - Nghiệp vụ: Đánh dấu `DaXoa: true`, lưu thời điểm `ThoiGianXoa` và người xóa `MaNguoiXoa`, tăng `PhienBanToken`
  *   để vô hiệu hóa phiên JWT của độc giả đó, đồng thời ghi nhật ký kiểm toán `READER_SOFT_DELETED`.
  */
 // Hàm xóa người dùng khỏi cơ sở dữ liệu - Completed
@@ -312,7 +312,7 @@ exports.delete = async (req, res, next) => {
 
 /**
  * Xử lý PUT `/api/docgia/:id/restore` — Quản trị viên khôi phục hồ sơ độc giả đã xóa mềm.
- * - Nghiệp vụ: Gỡ cờ `deleted`, đưa hồ sơ trở lại danh sách hoạt động và ghi nhật ký kiểm toán `READER_RESTORED`.
+ * - Nghiệp vụ: Gỡ cờ `DaXoa`, đưa hồ sơ trở lại danh sách hoạt động và ghi nhật ký kiểm toán `READER_RESTORED`.
  */
 exports.restore = async (req, res, next) => {
     try {

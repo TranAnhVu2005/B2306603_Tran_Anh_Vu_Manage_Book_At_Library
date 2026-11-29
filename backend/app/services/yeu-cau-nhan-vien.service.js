@@ -98,7 +98,7 @@ class YeuCauNhanVienService {
             throw new Error("Không xác định được tài khoản quản trị viên đang xử lý hồ sơ.");
         }
         const reviewer = await this.NhanVien.findOne(
-            { _id: new ObjectId(actor.id), ChucVu: "ADMIN", deleted: { $ne: true } },
+            { _id: new ObjectId(actor.id), ChucVu: "ADMIN", DaXoa: { $ne: true } },
             { projection: { MSNV: 1, HoTenNV: 1 } }
         );
         if (!reviewer?.MSNV || reviewer.MSNV !== actor.MSNV) {

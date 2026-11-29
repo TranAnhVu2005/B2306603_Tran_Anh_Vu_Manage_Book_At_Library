@@ -52,7 +52,7 @@ const actionNames = {
     STAFF_RESTORED: "NHANVIEN_KHOI_PHUC",
 };
 /** Bảng dịch tên khóa trong phần chi tiết (Details -> ChiTiet) sang tiếng Việt. */
-const detailNames = { from: "Tu", to: "Den", changes: "ThayDoi", createdFields: "TruongDuocTao", reason: "LyDo", overdue: "QuaHan", compensation: "GiaTriBoiThuong", HanTraCu: "HanTraCu", HanTraMoi: "HanTraMoi", SoNgayGiaHan: "SoNgayGiaHan", OrderCode: "MaDonPayOS", PhuongThucDenBu: "PhuongThucDenBu", TrangThaiDuyet: "TrangThaiDuyet", TrangThaiPayOS: "TrangThaiPayOS", GhiChuDocGia: "GhiChuDocGia" };
+const detailNames = { from: "Tu", to: "Den", changes: "ThayDoi", createdFields: "TruongDuocTao", reason: "LyDo", overdue: "QuaHan", compensation: "GiaTriBoiThuong", HanTraCu: "HanTraCu", HanTraMoi: "HanTraMoi", SoNgayGiaHan: "SoNgayGiaHan", MaDonThanhToan: "MaDonPayOS", PhuongThucDenBu: "PhuongThucDenBu", TrangThaiDuyet: "TrangThaiDuyet", TrangThaiCongThanhToan: "TrangThaiCongThanhToan", GhiChuDocGia: "GhiChuDocGia" };
 
 /**
  * Dịch đệ quy tên khóa của object chi tiết (hỗ trợ object lồng nhau và mảng).

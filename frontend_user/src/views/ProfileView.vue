@@ -340,7 +340,7 @@
                             v-if="compensationFor(item._id)?.TrangThaiDuyet === 'DaDuyet'"
                             class="borrow-renew-status text-success fw-bold"
                           >
-                            Hoàn tất (#{{ compensationFor(item._id).OrderCode }})
+                            Hoàn tất (#{{ compensationFor(item._id).MaDonThanhToan }})
                           </span>
                           <button
                             v-else-if="compensationFor(item._id)?.TrangThaiDuyet === 'ChoDuyet'"
@@ -608,7 +608,7 @@
               <div class="payos-bank-details">
                 <div class="payos-detail-row">
                   <span class="payos-detail-label">Mã biên nhận</span>
-                  <span class="payos-detail-value font-mono-code">#{{ activePayosTx.OrderCode }}</span>
+                  <span class="payos-detail-value font-mono-code">#{{ activePayosTx.MaDonThanhToan }}</span>
                 </div>
                 <div class="payos-detail-row">
                   <span class="payos-detail-label">Phương thức</span>
@@ -654,9 +654,9 @@
 
               <!-- Khung QR & Thông tin chuyển khoản -->
               <div class="payos-qr-grid">
-                <div v-if="activePayosTx.VietQrImageUrl" class="payos-qr-box">
+                <div v-if="activePayosTx.UrlAnhMaVietQR" class="payos-qr-box">
                   <img
-                    :src="activePayosTx.VietQrImageUrl"
+                    :src="activePayosTx.UrlAnhMaVietQR"
                     alt="Mã VietQR thanh toán đền bù PayOS"
                     class="payos-qr-img"
                   />
@@ -666,7 +666,7 @@
                 <div class="payos-bank-details">
                   <div class="payos-detail-row">
                     <span class="payos-detail-label">Mã đơn PayOS</span>
-                    <span class="payos-detail-value font-mono-code">#{{ activePayosTx.OrderCode }}</span>
+                    <span class="payos-detail-value font-mono-code">#{{ activePayosTx.MaDonThanhToan }}</span>
                   </div>
                   <div class="payos-detail-row">
                     <span class="payos-detail-label">Số tiền</span>
@@ -674,13 +674,13 @@
                       {{ Number(activePayosTx.SoTien || 0).toLocaleString("vi-VN") }} ₫
                     </span>
                   </div>
-                  <div v-if="activePayosTx.AccountName" class="payos-detail-row">
+                  <div v-if="activePayosTx.TenChuTaiKhoan" class="payos-detail-row">
                     <span class="payos-detail-label">Chủ tài khoản</span>
-                    <span class="payos-detail-value">{{ activePayosTx.AccountName }}</span>
+                    <span class="payos-detail-value">{{ activePayosTx.TenChuTaiKhoan }}</span>
                   </div>
-                  <div v-if="activePayosTx.AccountNumber" class="payos-detail-row">
+                  <div v-if="activePayosTx.SoTaiKhoan" class="payos-detail-row">
                     <span class="payos-detail-label">Số tài khoản</span>
-                    <span class="payos-detail-value font-mono-code">{{ activePayosTx.AccountNumber }}</span>
+                    <span class="payos-detail-value font-mono-code">{{ activePayosTx.SoTaiKhoan }}</span>
                   </div>
                   <div class="payos-detail-row">
                     <span class="payos-detail-label">Nội dung CK</span>
@@ -691,13 +691,13 @@
                   <div class="payos-detail-row">
                     <span class="payos-detail-label">Cổng PayOS</span>
                     <span class="payos-detail-value">
-                      {{ activePayosTx.TrangThaiPayOS === "PAID" ? "Đã nhận thanh toán (PAID)" : "Đang chờ chuyển khoản" }}
+                      {{ activePayosTx.TrangThaiCongThanhToan === "PAID" ? "Đã nhận thanh toán (PAID)" : "Đang chờ chuyển khoản" }}
                     </span>
                   </div>
 
                   <a
-                    v-if="activePayosTx.CheckoutUrl"
-                    :href="activePayosTx.CheckoutUrl"
+                    v-if="activePayosTx.UrlThanhToan"
+                    :href="activePayosTx.UrlThanhToan"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="payos-checkout-link text-decoration-none mt-2"
@@ -1249,7 +1249,7 @@ export default {
     },
     /**
      * Khởi chạy cơ chế Polling định kỳ mỗi 5 giây khi độc giả đang mở mã VietQR PayOS:
-     * Tự động kiểm tra trạng thái đơn hàng từ Backend; ngay khi `TrangThaiPayOS === "PAID"`,
+     * Tự động kiểm tra trạng thái đơn hàng từ Backend; ngay khi `TrangThaiCongThanhToan === "PAID"`,
      * dừng polling và cập nhật giao diện sang trạng thái chờ Quản trị viên duyệt.
      */
     startPayosPolling(borrowId) {
@@ -1264,7 +1264,7 @@ export default {
           if (res?.data) {
             this.activePayosTx = res.data;
             this.upsertCompensation(res.data);
-            if (res.data.TrangThaiPayOS === "PAID" || res.data.TrangThaiDuyet !== "ChoChuyenKhoan") {
+            if (res.data.TrangThaiCongThanhToan === "PAID" || res.data.TrangThaiDuyet !== "ChoChuyenKhoan") {
               this.stopPayosPolling();
               await this.fetchData();
               this.$refs.toast?.show("PayOS đã ghi nhận thanh toán! Yêu cầu đã chuyển sang chờ Quản trị viên duyệt.");

@@ -4,7 +4,7 @@ const { ObjectId } = require("mongodb");
 const publicFields = {
     _id: 1,
     MaNXB: 1,
-    TENNXB: 1,
+    TenNXB: 1,
     DiaChi: 1,
 };
 
@@ -17,7 +17,7 @@ const publicFields = {
  * - Cấu trúc trường:
  *   + _id: ObjectId
  *   + MaNXB: String (Mã định danh nhà xuất bản, tự sinh NXB-0001)
- *   + TENNXB: String (Tên nhà xuất bản - CDM)
+ *   + TenNXB: String (Tên nhà xuất bản - CDM)
  *   + DiaChi: String (Địa chỉ trụ sở nhà xuất bản)
  * Quan hệ: một NXB có nhiều sách (sach.MaNXB tham chiếu nhaxuatban.MaNXB).
  * =========================================================================================
@@ -50,15 +50,15 @@ class NhaXuatBanService {
     }
 
     /**
-     * Lọc dữ liệu đầu vào: chỉ lấy TENNXB và DiaChi, ép kiểu chuỗi và cắt khoảng trắng.
+     * Lọc dữ liệu đầu vào: chỉ lấy TenNXB và DiaChi, ép kiểu chuỗi và cắt khoảng trắng.
      * Các trường lạ trong payload bị bỏ qua (chống Mass Assignment).
      */
     extractData(payload) {
         const data = {};
 
-        const name = payload.TENNXB;
+        const name = payload.TenNXB;
         if (name !== undefined) {
-            data.TENNXB = String(name).trim();
+            data.TenNXB = String(name).trim();
         }
 
         if (payload.DiaChi !== undefined) {
@@ -74,7 +74,7 @@ class NhaXuatBanService {
      */
     async create(payload) {
         const data = this.extractData(payload);
-        if (!data.TENNXB) {
+        if (!data.TenNXB) {
             throw new Error("Tên nhà xuất bản không được để trống.");
         }
 
@@ -91,17 +91,17 @@ class NhaXuatBanService {
      *   - search : tìm gần đúng (không phân biệt hoa thường) theo tên hoặc mã.
      *   - tenNxb : tìm gần đúng theo tên.
      *   - maNxb  : khớp chính xác mã.
-     * Hỗ trợ cả trường cũ "TenNXB" để tương thích dữ liệu trước khi chuẩn hóa sang "TENNXB".
+     * Hỗ trợ cả trường cũ "TenNXB" để tương thích dữ liệu trước khi chuẩn hóa sang "TenNXB".
      */
     async find(filter = {}) {
         const query = {};
         if (filter.search) {
             const regex = { $regex: new RegExp(filter.search, "i") };
-            query.$or = [{ TENNXB: regex }, { TenNXB: regex }, { MaNXB: regex }];
+            query.$or = [{ TenNXB: regex }, { MaNXB: regex }];
         }
         if (filter.tenNxb) {
             const regex = { $regex: new RegExp(filter.tenNxb, "i") };
-            query.$or = [{ TENNXB: regex }, { TenNXB: regex }];
+            query.TenNXB = regex;
         }
         if (filter.maNxb) {
             query.MaNXB = filter.maNxb;
@@ -167,7 +167,7 @@ class NhaXuatBanService {
         // Ràng buộc toàn vẹn dữ liệu
         const bookCount = await this.Sach.countDocuments({ MaNXB: current.MaNXB });
         if (bookCount > 0) {
-            throw new Error(`Không thể xóa NXB '${current.TENNXB || current.TenNXB}' vì vẫn còn ${bookCount} cuốn sách tham chiếu đến NXB này.`);
+            throw new Error(`Không thể xóa NXB '${current.TenNXB}' vì vẫn còn ${bookCount} cuốn sách tham chiếu đến NXB này.`);
         }
 
         const result = await this.NhaXuatBan.findOneAndDelete({ _id: current._id });

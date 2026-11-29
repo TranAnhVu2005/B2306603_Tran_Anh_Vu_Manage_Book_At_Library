@@ -247,7 +247,7 @@ const detailLabels = {
   MaDonPayOS: "Mã đơn / Biên nhận",
   PhuongThucDenBu: "Phương thức đền bù",
   TrangThaiDuyet: "Trạng thái duyệt đền bù",
-  TrangThaiPayOS: "Trạng thái cổng PayOS",
+  TrangThaiCongThanhToan: "Trạng thái cổng PayOS",
   GhiChuDocGia: "Ghi chú độc giả",
 };
 

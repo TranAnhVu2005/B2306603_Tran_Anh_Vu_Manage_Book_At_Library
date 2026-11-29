@@ -61,7 +61,7 @@ class NhanVienService {
         if (payload.DiaChi !== undefined) data.DiaChi = String(payload.DiaChi).trim();
         if (payload.SoDienThoai !== undefined) data.SoDienThoai = String(payload.SoDienThoai).trim();
         if (payload.AnhDaiDien !== undefined) data.AnhDaiDien = String(payload.AnhDaiDien).trim();
-        if (payload.AnhDaiDienPublicId !== undefined) data.AnhDaiDienPublicId = String(payload.AnhDaiDienPublicId).trim();
+        if (payload.MaAnhCloudinary !== undefined) data.MaAnhCloudinary = String(payload.MaAnhCloudinary).trim();
 
         // Mật khẩu tài khoản nhân viên
         const rawPassword = payload.MatKhau;
@@ -150,7 +150,7 @@ class NhanVienService {
 
     // Lấy danh sách nhân viên thư viện, có lọc theo họ tên, msnv, số điện thoại - Completed
     async find(filter = {}) {
-        const query = filter.includeDeleted ? {} : { deleted: { $ne: true } };
+        const query = filter.includeDeleted ? {} : { DaXoa: { $ne: true } };
         if (filter.search) {
             const regex = { $regex: new RegExp(filter.search, "i") };
             query.$or = [{ HoTenNV: regex }, { MSNV: regex }, { SoDienThoai: regex }];
@@ -160,7 +160,7 @@ class NhanVienService {
         }
 
         const projection = filter.includeDeleted
-            ? { ...publicFields, deleted: 1, DeletedAt: 1, DeletedBy: 1 }
+            ? { ...publicFields, DaXoa: 1, ThoiGianXoa: 1, MaNguoiXoa: 1 }
             : publicFields;
         const cursor = await this.NhanVien.find(query, { projection }).sort({ CreatedAt: -1, _id: -1 });
         return await cursor.toArray();
@@ -171,9 +171,9 @@ class NhanVienService {
     async findById(id) {
         let query = {};
         if (ObjectId.isValid(id)) {
-            query = { $or: [{ _id: new ObjectId(id) }, { MSNV: id }], deleted: { $ne: true } };
+            query = { $or: [{ _id: new ObjectId(id) }, { MSNV: id }], DaXoa: { $ne: true } };
         } else {
-            query = { MSNV: id, deleted: { $ne: true } };
+            query = { MSNV: id, DaXoa: { $ne: true } };
         }
 
         return await this.NhanVien.findOne(query, { projection: publicFields });
@@ -183,7 +183,7 @@ class NhanVienService {
         const query = ObjectId.isValid(id)
             ? { $or: [{ _id: new ObjectId(id) }, { MSNV: id }] }
             : { MSNV: id };
-        return this.NhanVien.findOne({ ...query, deleted: { $ne: true } }, { projection: { _id: 1, AnhDaiDienPublicId: 1 } });
+        return this.NhanVien.findOne({ ...query, DaXoa: { $ne: true } }, { projection: { _id: 1, MaAnhCloudinary: 1 } });
     }
 
     /**
@@ -193,7 +193,7 @@ class NhanVienService {
     async loginWithStatus(phone, password) {
         const accountPhone = String(phone || "").trim();
         if (!/^\+?[0-9]{9,15}$/.test(accountPhone)) return { staff: null, status: "invalid" };
-        const staff = await this.NhanVien.findOne({ SoDienThoai: accountPhone, deleted: { $ne: true } });
+        const staff = await this.NhanVien.findOne({ SoDienThoai: accountPhone, DaXoa: { $ne: true } });
 
         if (!staff || !["STAFF", "ADMIN"].includes(staff.ChucVu)) return { staff: null, status: "invalid" };
 
@@ -259,10 +259,10 @@ class NhanVienService {
 
     /**
      * Nhân viên tự cập nhật hồ sơ cá nhân: chỉ cho phép sửa `HoTenNV`, `SoDienThoai`, `DiaChi`,
-     * `AnhDaiDien`, `AnhDaiDienPublicId`; tuyệt đối không cho đổi `MSNV`, `ChucVu` hay `MatKhau`.
+     * `AnhDaiDien`, `MaAnhCloudinary`; tuyệt đối không cho đổi `MSNV`, `ChucVu` hay `MatKhau`.
      */
     async update(id, payload) {
-        const editableFields = ["HoTenNV", "SoDienThoai", "DiaChi", "AnhDaiDien", "AnhDaiDienPublicId"];
+        const editableFields = ["HoTenNV", "SoDienThoai", "DiaChi", "AnhDaiDien", "MaAnhCloudinary"];
         const editablePayload = Object.fromEntries(
             editableFields
                 .filter((field) => payload[field] !== undefined)
@@ -329,7 +329,7 @@ class NhanVienService {
             filter = { MSNV: id };
         }
 
-        filter.deleted = { $ne: true };
+        filter.DaXoa = { $ne: true };
         const current = await this.NhanVien.findOne(filter);
         if (!current) return null;
 
@@ -349,14 +349,14 @@ class NhanVienService {
         }
         const now = new Date();
         const result = await this.NhanVien.updateOne(
-            { _id: current._id, deleted: { $ne: true } },
+            { _id: current._id, DaXoa: { $ne: true } },
             {
-                $set: { deleted: true, DeletedAt: now, DeletedBy: String(actorCode || ""), UpdatedAt: now },
+                $set: { DaXoa: true, ThoiGianXoa: now, MaNguoiXoa: String(actorCode || ""), UpdatedAt: now },
                 $inc: { PhienBanToken: 1 },
             }
         );
         return result.modifiedCount
-            ? { ...current, deleted: true, DeletedAt: now, DeletedBy: String(actorCode || "") }
+            ? { ...current, DaXoa: true, ThoiGianXoa: now, MaNguoiXoa: String(actorCode || "") }
             : null;
     }
 
@@ -366,8 +366,8 @@ class NhanVienService {
         if (ObjectId.isValid(id)) filter = { $or: [{ _id: new ObjectId(id) }, { MSNV: id }] };
         else filter = { MSNV: id };
         const result = await this.NhanVien.findOneAndUpdate(
-            { ...filter, deleted: true, ChucVu: "STAFF" },
-            { $unset: { deleted: "", DeletedAt: "", DeletedBy: "" }, $set: { UpdatedAt: new Date() } },
+            { ...filter, DaXoa: true, ChucVu: "STAFF" },
+            { $unset: { DaXoa: "", ThoiGianXoa: "", MaNguoiXoa: "" }, $set: { UpdatedAt: new Date() } },
             { returnDocument: "after" }
         );
         return result ? this.findById(String(result._id)) : null;

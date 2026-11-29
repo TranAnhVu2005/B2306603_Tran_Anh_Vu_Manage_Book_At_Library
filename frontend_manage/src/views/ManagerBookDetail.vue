@@ -168,7 +168,7 @@ export default {
     publisherName() {
       if (!this.book || !this.book.MaNXB) return "—";
       const p = this.publishers.find(n => n.MaNXB === this.book.MaNXB);
-      return p ? p.TENNXB : this.book.MaNXB;
+      return p ? p.TenNXB : this.book.MaNXB;
     },
     /** Tra cứu tên Thể loại từ `MaTheLoai` */
     genreName() {

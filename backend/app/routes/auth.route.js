@@ -71,7 +71,7 @@ router.get("/me", authenticate, controller.getMe);
  * POST /api/auth/logout
  * - Mục đích: Đăng xuất và thu hồi hiệu lực của JWT hiện tại ngay lập tức.
  * - Đầu vào: `req.authToken` và `req.user.exp` từ middleware `authenticate`.
- * - Bảo mật: Ghi mã băm SHA-256 của token vào bảng thu hồi `jwt_revocations` để không thể tái sử dụng token cũ.
+ * - Bảo mật: Ghi mã băm SHA-256 của token vào bảng thu hồi `phienbithuhoi` để không thể tái sử dụng token cũ.
  * - Kết quả trả về: HTTP 200 OK kèm `{ message: "Đăng xuất thành công." }`.
  */
 router.post("/logout", authenticate, controller.logout);

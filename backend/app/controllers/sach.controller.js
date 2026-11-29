@@ -12,7 +12,7 @@
  *
  * Luồng xử lý ảnh bìa (multipart/form-data):
  *   upload.middleware kiểm tra magic bytes -> controller upload lên Cloudinary
- *   -> gán HinhAnh (URL https) + HinhAnhPublicId vào req.body -> service lưu MongoDB.
+ *   -> gán HinhAnh (URL https) + MaAnhCloudinary vào req.body -> service lưu MongoDB.
  *   Nếu lưu DB thất bại, controller xóa ảnh vừa upload để không để lại "ảnh mồ côi".
  * =========================================================================================
  */
@@ -47,7 +47,7 @@ exports.create = async (req, res, next) => {
         if (req.file) {
             uploadedImage = await CloudinaryService.uploadImage(req.file, "library/books");
             req.body.HinhAnh = uploadedImage.secureUrl;
-            req.body.HinhAnhPublicId = uploadedImage.publicId;
+            req.body.MaAnhCloudinary = uploadedImage.publicId;
         }
         const result = await service.create(req.body, req.user);
         return res.status(201).json({
@@ -110,15 +110,15 @@ exports.update = async (req, res, next) => {
         if (req.file) {
             uploadedImage = await CloudinaryService.uploadImage(req.file, "library/books");
             req.body.HinhAnh = uploadedImage.secureUrl;
-            req.body.HinhAnhPublicId = uploadedImage.publicId;
+            req.body.MaAnhCloudinary = uploadedImage.publicId;
         }
         const result = await service.update(req.params.id, req.body, req.user);
         if (!result) {
             if (uploadedImage) await deleteImageIfUnreferenced(uploadedImage.publicId);
             return next(new ApiError(404, "Không tìm thấy sách để cập nhật."));
         }
-        if (previousImage?.HinhAnhPublicId) {
-            await deleteImageIfUnreferenced(previousImage.HinhAnhPublicId);
+        if (previousImage?.MaAnhCloudinary) {
+            await deleteImageIfUnreferenced(previousImage.MaAnhCloudinary);
         }
         return res.json({
             message: "Cập nhật thông tin sách thành công.",
@@ -131,7 +131,7 @@ exports.update = async (req, res, next) => {
 };
 
 /**
- * DELETE /api/sach/:id — Xóa MỀM sách (deleted=true, DeletedAt, DeletedBy).
+ * DELETE /api/sach/:id — Xóa MỀM sách (DaXoa=true, ThoiGianXoa, MaNguoiXoa).
  * Không xóa vật lý để giữ lịch sử phiếu mượn. Service từ chối nếu sách đang có phiếu
  * ChoDuyet / ChoNhan / DangMuon.
  */

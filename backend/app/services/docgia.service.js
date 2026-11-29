@@ -108,7 +108,7 @@ class DocGiaService {
             data.TrangThaiThe = trangThaiThe;
         }
         if (payload.AnhDaiDien !== undefined) data.AnhDaiDien = String(payload.AnhDaiDien).trim();
-        if (payload.AnhDaiDienPublicId !== undefined) data.AnhDaiDienPublicId = String(payload.AnhDaiDienPublicId).trim();
+        if (payload.MaAnhCloudinary !== undefined) data.MaAnhCloudinary = String(payload.MaAnhCloudinary).trim();
 
 
         // Xử lý mật khẩu
@@ -169,7 +169,7 @@ class DocGiaService {
     }
 
     /**
-     * Tìm hồ sơ Google đã liên kết (`GoogleId`) hoặc liên kết theo Email đã xác minh;
+     * Tìm hồ sơ Google đã liên kết (`MaTaiKhoanGoogle`) hoặc liên kết theo ThuDienTu đã xác minh;
      * nếu chưa có sẽ tạo mới tài khoản độc giả (`VaiTro: "USER"`) mà không tự sinh SĐT giả.
      * Chặn đăng nhập (403) nếu tài khoản đã bị xóa mềm.
      */
@@ -178,42 +178,42 @@ class DocGiaService {
         const email = String(profile?.email || "").trim().toLowerCase();
         if (!googleId || !email) throw new Error("Thông tin Google không đầy đủ.");
 
-        let reader = await this.DocGia.findOne({ GoogleId: googleId });
-        if (reader?.deleted === true) {
+        let reader = await this.DocGia.findOne({ MaTaiKhoanGoogle: googleId });
+        if (reader?.DaXoa === true) {
             const error = new Error("Tài khoản độc giả đã bị xóa mềm. Vui lòng liên hệ thư viện.");
             error.statusCode = 403;
             throw error;
         }
         if (reader) return reader;
 
-        // Email đã được Google xác minh nên có thể liên kết với hồ sơ cũ chưa gắn GoogleId.
-        const emailOwners = await this.DocGia.find({ Email: email }).limit(2).toArray();
+        // ThuDienTu đã được Google xác minh nên có thể liên kết với hồ sơ cũ chưa gắn MaTaiKhoanGoogle.
+        const emailOwners = await this.DocGia.find({ ThuDienTu: email }).limit(2).toArray();
         if (emailOwners.length > 1) {
-            const error = new Error("Email Google đang gắn với nhiều hồ sơ. Vui lòng liên hệ thư viện.");
+            const error = new Error("ThuDienTu Google đang gắn với nhiều hồ sơ. Vui lòng liên hệ thư viện.");
             error.statusCode = 409;
             throw error;
         }
         if (emailOwners.length === 1) {
             const owner = emailOwners[0];
-            if (owner.deleted === true) {
+            if (owner.DaXoa === true) {
                 const error = new Error("Tài khoản độc giả đã bị xóa mềm. Vui lòng liên hệ thư viện.");
                 error.statusCode = 403;
                 throw error;
             }
-            if (owner.GoogleId && owner.GoogleId !== googleId) {
-                const error = new Error("Email Google đã được liên kết với hồ sơ khác.");
+            if (owner.MaTaiKhoanGoogle && owner.MaTaiKhoanGoogle !== googleId) {
+                const error = new Error("ThuDienTu Google đã được liên kết với hồ sơ khác.");
                 error.statusCode = 409;
                 throw error;
             }
             const linked = await this.DocGia.updateOne(
                 {
                     _id: owner._id,
-                    deleted: { $ne: true },
-                    $or: [{ GoogleId: { $exists: false } }, { GoogleId: null }, { GoogleId: "" }],
+                    DaXoa: { $ne: true },
+                    $or: [{ MaTaiKhoanGoogle: { $exists: false } }, { MaTaiKhoanGoogle: null }, { MaTaiKhoanGoogle: "" }],
                 },
-                { $set: { GoogleId: googleId, Email: email, UpdatedAt: new Date() } }
+                { $set: { MaTaiKhoanGoogle: googleId, ThuDienTu: email, UpdatedAt: new Date() } }
             );
-            reader = await this.DocGia.findOne({ _id: owner._id, GoogleId: googleId });
+            reader = await this.DocGia.findOne({ _id: owner._id, MaTaiKhoanGoogle: googleId });
             if (reader) return reader;
             if (linked.matchedCount === 0) {
                 const error = new Error("Hồ sơ vừa được liên kết với tài khoản khác. Vui lòng thử lại.");
@@ -229,8 +229,8 @@ class DocGiaService {
             MaDocGia: await this.generateMaDocGia(),
             HoLot: nameParts.join(" "),
             Ten: ten,
-            Email: email,
-            GoogleId: googleId,
+            ThuDienTu: email,
+            MaTaiKhoanGoogle: googleId,
             AnhDaiDien: String(profile.picture || ""),
             Phai: 2,
             DiaChi: "",
@@ -246,8 +246,8 @@ class DocGiaService {
             return await this.DocGia.findOne({ _id: result.insertedId });
         } catch (error) {
             if (error.code === 11000) {
-                reader = await this.DocGia.findOne({ GoogleId: googleId });
-                if (reader && reader.deleted !== true) return reader;
+                reader = await this.DocGia.findOne({ MaTaiKhoanGoogle: googleId });
+                if (reader && reader.DaXoa !== true) return reader;
             }
             throw error;
         }
@@ -259,7 +259,7 @@ class DocGiaService {
      * Luôn ép `VaiTro: "USER"` trong dữ liệu trả về.
      */
     async find(filter = {}) {
-        const query = filter.includeDeleted ? {} : { deleted: { $ne: true } };
+        const query = filter.includeDeleted ? {} : { DaXoa: { $ne: true } };
         if (filter.search) {
             const regex = { $regex: new RegExp(filter.search, "i") };
             query.$or = [{ Ten: regex }, { HoLot: regex }, { MaDocGia: regex }, { DienThoai: regex }];
@@ -269,7 +269,7 @@ class DocGiaService {
         }
 
         const projection = filter.includeDeleted
-            ? { ...publicFields, deleted: 1, DeletedAt: 1, DeletedBy: 1 }
+            ? { ...publicFields, DaXoa: 1, ThoiGianXoa: 1, MaNguoiXoa: 1 }
             : publicFields;
         const cursor = await this.DocGia.find(query, { projection }).sort({ CreatedAt: -1, _id: -1 });
         const list = await cursor.toArray();
@@ -280,9 +280,9 @@ class DocGiaService {
     async findById(id) {
         let query = {};
         if (ObjectId.isValid(id)) {
-            query = { $or: [{ _id: new ObjectId(id) }, { MaDocGia: id }, { DienThoai: id }], deleted: { $ne: true } };
+            query = { $or: [{ _id: new ObjectId(id) }, { MaDocGia: id }, { DienThoai: id }], DaXoa: { $ne: true } };
         } else {
-            query = { $or: [{ MaDocGia: id }, { DienThoai: id }], deleted: { $ne: true } };
+            query = { $or: [{ MaDocGia: id }, { DienThoai: id }], DaXoa: { $ne: true } };
         }
 
         const reader = await this.DocGia.findOne(query, { projection: publicFields });
@@ -293,14 +293,14 @@ class DocGiaService {
         const query = ObjectId.isValid(id)
             ? { $or: [{ _id: new ObjectId(id) }, { MaDocGia: id }] }
             : { MaDocGia: id };
-        return this.DocGia.findOne({ ...query, deleted: { $ne: true } }, { projection: { _id: 1, AnhDaiDienPublicId: 1 } });
+        return this.DocGia.findOne({ ...query, DaXoa: { $ne: true } }, { projection: { _id: 1, MaAnhCloudinary: 1 } });
     }
 
     //Đăng nhập của độc giả - Completed
     async login(phone, password) {
         const accountPhone = String(phone || "").trim();
         if (!/^\+?[0-9]{9,15}$/.test(accountPhone)) return null;
-        const user = await this.DocGia.findOne({ DienThoai: accountPhone, deleted: { $ne: true } });
+        const user = await this.DocGia.findOne({ DienThoai: accountPhone, DaXoa: { $ne: true } });
 
         if (!user) return null; // Không thấy user :<<, trả về null thôi
 
@@ -313,7 +313,7 @@ class DocGiaService {
 
     // Cho phép cập nhật thông tin cá nhân, dùng được cho mã và object id - Completed
     async update(id, payload) {
-        const editableFields = ["HoLot", "Ten", "NgaySinh", "Phai", "DiaChi", "DienThoai", "AnhDaiDien", "AnhDaiDienPublicId"];
+        const editableFields = ["HoLot", "Ten", "NgaySinh", "Phai", "DiaChi", "DienThoai", "AnhDaiDien", "MaAnhCloudinary"];
         const editablePayload = Object.fromEntries(
             editableFields
                 .filter((field) => payload[field] !== undefined)
@@ -333,8 +333,8 @@ class DocGiaService {
             filter = { MaDocGia: id };
         }
 
-        filter.deleted = { $ne: true };
-        const current = await this.DocGia.findOne(filter, { projection: { _id: 1, DienThoai: 1, GoogleId: 1 } });
+        filter.DaXoa = { $ne: true };
+        const current = await this.DocGia.findOne(filter, { projection: { _id: 1, DienThoai: 1, MaTaiKhoanGoogle: 1 } });
         if (!current) return null;
 
         if (data.HoLot !== undefined && !data.HoLot) {
@@ -345,7 +345,7 @@ class DocGiaService {
         }
         if (data.DienThoai !== undefined) {
             const phoneRegex = /^(0[35789])([0-9]{8})$/;
-            if (!data.DienThoai && !current.DienThoai && current.GoogleId) {
+            if (!data.DienThoai && !current.DienThoai && current.MaTaiKhoanGoogle) {
                 // Google-only reader may save other profile fields without supplying a phone.
                 delete data.DienThoai;
             }
@@ -382,9 +382,9 @@ class DocGiaService {
     // Hàm này xử lý id cho mã hay cho object id (Dùng chung) - Completed
     buildIdFilter(id) {
         if (ObjectId.isValid(id)) {
-            return { $or: [{ _id: new ObjectId(id) }, { MaDocGia: id }], deleted: { $ne: true } };
+            return { $or: [{ _id: new ObjectId(id) }, { MaDocGia: id }], DaXoa: { $ne: true } };
         }
-        return { MaDocGia: id, deleted: { $ne: true } };
+        return { MaDocGia: id, DaXoa: { $ne: true } };
     }
 
     /**
@@ -403,7 +403,7 @@ class DocGiaService {
         }
 
         const result = await this.DocGia.findOneAndUpdate(
-            { _id: current._id, TrangThaiThe: "HoatDong", deleted: { $ne: true } },
+            { _id: current._id, TrangThaiThe: "HoatDong", DaXoa: { $ne: true } },
             {
                 $set: { TrangThaiThe: "Khoa", UpdatedAt: new Date() },
                 $inc: { PhienBanToken: 1 },
@@ -430,7 +430,7 @@ class DocGiaService {
 
         const trangThaiThe = (current.SoLanViPham || 0) >= 3 ? "DanhSachDen" : "HoatDong";
         const result = await this.DocGia.findOneAndUpdate(
-            { _id: current._id, TrangThaiThe: "Khoa", deleted: { $ne: true } },
+            { _id: current._id, TrangThaiThe: "Khoa", DaXoa: { $ne: true } },
             { $set: { TrangThaiThe: trangThaiThe, UpdatedAt: new Date() } },
             { returnDocument: "after" }
         );
@@ -444,7 +444,7 @@ class DocGiaService {
     async reinstate(id) {
         const filter = this.buildIdFilter(id);
         const result = await this.DocGia.findOneAndUpdate(
-            { ...filter, TrangThaiThe: "DanhSachDen", deleted: { $ne: true } },
+            { ...filter, TrangThaiThe: "DanhSachDen", DaXoa: { $ne: true } },
             { $set: { TrangThaiThe: "HoatDong", SoLanViPham: 0, UpdatedAt: new Date() } },
             { returnDocument: "after" }
         );
@@ -452,7 +452,7 @@ class DocGiaService {
     }
 
     /**
-     * Xóa mềm hồ sơ độc giả (`deleted: true`, `DeletedAt`, `DeletedBy`) và tăng `PhienBanToken`
+     * Xóa mềm hồ sơ độc giả (`DaXoa: true`, `ThoiGianXoa`, `MaNguoiXoa`) và tăng `PhienBanToken`
      * để thu hồi mọi JWT hiện tại. Từ chối nếu độc giả còn phiếu `ChoDuyet`, `ChoNhan` hoặc `DangMuon`.
      */
     async delete(id, actorCode) {
@@ -463,7 +463,7 @@ class DocGiaService {
             filter = { MaDocGia: id };
         }
 
-        filter.deleted = { $ne: true };
+        filter.DaXoa = { $ne: true };
         const current = await this.DocGia.findOne(filter);
         if (!current) {
             return null;
@@ -481,25 +481,25 @@ class DocGiaService {
 
         const now = new Date();
         const result = await this.DocGia.updateOne(
-            { _id: current._id, deleted: { $ne: true } },
+            { _id: current._id, DaXoa: { $ne: true } },
             {
-                $set: { deleted: true, DeletedAt: now, DeletedBy: String(actorCode || ""), UpdatedAt: now },
+                $set: { DaXoa: true, ThoiGianXoa: now, MaNguoiXoa: String(actorCode || ""), UpdatedAt: now },
                 $inc: { PhienBanToken: 1 },
             }
         );
         return result.modifiedCount
-            ? { ...current, deleted: true, DeletedAt: now, DeletedBy: String(actorCode || "") }
+            ? { ...current, DaXoa: true, ThoiGianXoa: now, MaNguoiXoa: String(actorCode || "") }
             : null;
     }
 
-    /** ADMIN khôi phục hồ sơ độc giả đã xóa mềm (xóa các cờ `deleted`, `DeletedAt`, `DeletedBy`). */
+    /** ADMIN khôi phục hồ sơ độc giả đã xóa mềm (xóa các cờ `DaXoa`, `ThoiGianXoa`, `MaNguoiXoa`). */
     async restore(id) {
         const filter = ObjectId.isValid(id)
             ? { $or: [{ _id: new ObjectId(id) }, { MaDocGia: id }] }
             : { MaDocGia: id };
         const result = await this.DocGia.findOneAndUpdate(
-            { ...filter, deleted: true },
-            { $unset: { deleted: "", DeletedAt: "", DeletedBy: "" }, $set: { UpdatedAt: new Date() } },
+            { ...filter, DaXoa: true },
+            { $unset: { DaXoa: "", ThoiGianXoa: "", MaNguoiXoa: "" }, $set: { UpdatedAt: new Date() } },
             { returnDocument: "after" }
         );
         return result ? this.findById(String(result._id)) : null;

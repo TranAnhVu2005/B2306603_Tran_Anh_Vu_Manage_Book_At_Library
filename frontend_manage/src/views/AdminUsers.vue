@@ -13,7 +13,7 @@
        để gỡ khỏi `DanhSachDen`, đặt lại `SoLanViPham = 0` cho chu kỳ mới và ghi Nhật ký kiểm toán.
   - Quản lý trạng thái tài khoản Thủ thư (`STAFF`): Khóa/mở khóa tài khoản nhân viên bắt buộc nhập
     lý do kiểm toán thông qua Modal (`staffStatusDialog`).
-  - Hỗ trợ xóa mềm (`deleteUser` -> `deleted = true`) và khôi phục tài khoản đã xóa mềm (`restoreAccount`).
+  - Hỗ trợ xóa mềm (`deleteUser` -> `DaXoa = true`) và khôi phục tài khoản đã xóa mềm (`restoreAccount`).
   =========================================================================================
 -->
 <template>
@@ -57,7 +57,7 @@
           <div class="admin-filter-options" role="group" aria-label="Lọc tài khoản">
             <button class="btn btn-sm" :class="filterRole === 'all' ? 'ath-btn-primary' : 'ath-btn-outline'"
               :aria-pressed="filterRole === 'all'" @click="filterRole = 'all'">
-              Tất cả ({{ accounts.filter(account => !account.deleted).length }})
+              Tất cả ({{ accounts.filter(account => !account.DaXoa).length }})
             </button>
             <button class="btn btn-sm" :class="filterRole === 'DanhSachDen' ? 'ath-btn-danger' : 'ath-btn-outline'"
               :aria-pressed="filterRole === 'DanhSachDen'" @click="filterRole = 'DanhSachDen'">
@@ -75,8 +75,8 @@
               </svg>
               Tài khoản/thẻ bị khóa ({{ lockedCount }})
             </button>
-            <button class="btn btn-sm" :class="filterRole === 'deleted' ? 'ath-btn-primary' : 'ath-btn-outline'"
-              :aria-pressed="filterRole === 'deleted'" @click="filterRole = 'deleted'">
+            <button class="btn btn-sm" :class="filterRole === 'DaXoa' ? 'ath-btn-primary' : 'ath-btn-outline'"
+              :aria-pressed="filterRole === 'DaXoa'" @click="filterRole = 'DaXoa'">
               Đã xóa mềm ({{ deletedCount }})
             </button>
           </div>
@@ -132,7 +132,7 @@
                   <span v-else class="badge bg-light text-dark border">ĐỘC GIẢ (USER)</span>
                 </td>
                 <td>
-                  <span v-if="account.deleted" class="ath-badge ath-badge-out">
+                  <span v-if="account.DaXoa" class="ath-badge ath-badge-out">
                     Đã xóa mềm
                   </span>
                   <span v-else-if="account._kind === 'staff' && account.TrangThaiThe === 'Khoa'"
@@ -172,7 +172,7 @@
                   <strong v-else :class="(account.SoLanViPham || 0) >= 3 ? 'text-danger' : 'text-dark'">{{
                     account.SoLanViPham || 0 }} / 3</strong>
                 </td>
-                <td v-if="account.deleted" class="text-end">
+                <td v-if="account.DaXoa" class="text-end">
                   <button class="ath-action-btn ath-action-btn-success" @click="restoreAccount(account)"
                     title="Khôi phục tài khoản đã xóa mềm">
                     Khôi phục
@@ -347,9 +347,9 @@ export default {
       return this.users.filter(u => u.TrangThaiThe === "Khoa").length +
         this.staff.filter(person => person.TrangThaiThe === "Khoa").length;
     },
-    /** Đếm tổng số tài khoản đã bị xóa mềm (`deleted = true`) */
+    /** Đếm tổng số tài khoản đã bị xóa mềm (`DaXoa = true`) */
     deletedCount() {
-      return this.accounts.filter(account => account.deleted).length;
+      return this.accounts.filter(account => account.DaXoa).length;
     },
     /** Hợp nhất danh sách Độc giả (`_kind: 'reader'`) và Nhân viên (`_kind: 'staff'`) để hiển thị chung trên một bảng */
     accounts() {
@@ -358,7 +358,7 @@ export default {
         ...this.staff.map(person => ({ ...person, _kind: "staff" })),
       ];
     },
-    /** Lọc danh sách tài khoản theo từ khóa tìm kiếm và bộ lọc trạng thái (`all`, `DanhSachDen`, `Khoa`, `deleted`) */
+    /** Lọc danh sách tài khoản theo từ khóa tìm kiếm và bộ lọc trạng thái (`all`, `DanhSachDen`, `Khoa`, `DaXoa`) */
     filteredAccounts() {
       const query = this.search.trim().toLocaleLowerCase("vi");
       return this.accounts.filter(account => {
@@ -370,9 +370,9 @@ export default {
         ].some(value => String(value || "").toLocaleLowerCase("vi").includes(query));
 
         let matchesFilter = true;
-        if (this.filterRole === "deleted") matchesFilter = account.deleted === true;
+        if (this.filterRole === "DaXoa") matchesFilter = account.DaXoa === true;
         else {
-          matchesFilter = !account.deleted;
+          matchesFilter = !account.DaXoa;
           if (this.filterRole === "DanhSachDen") matchesFilter = matchesFilter && account._kind === "reader" && account.TrangThaiThe === "DanhSachDen";
           if (this.filterRole === "Khoa") matchesFilter = matchesFilter && account.TrangThaiThe === "Khoa";
         }
@@ -546,7 +546,7 @@ export default {
         this.staffStatusDialog.submitting = false;
       }
     },
-    /** Xóa mềm tài khoản Độc giả hoặc Nhân viên (`deleted = true`), chặn tự xóa tài khoản của chính mình */
+    /** Xóa mềm tài khoản Độc giả hoặc Nhân viên (`DaXoa = true`), chặn tự xóa tài khoản của chính mình */
     async deleteUser(u) {
       const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
       if (currentUser._id === u._id) {

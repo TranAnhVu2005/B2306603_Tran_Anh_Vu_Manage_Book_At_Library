@@ -253,15 +253,15 @@
                       </div>
                       <div class="font-mono-code">
                         Mã {{ compensationFor(item._id).PhuongThucDenBu === 'TrucTiep' ? 'biên nhận' : 'đơn PayOS' }}:
-                        <strong>#{{ compensationFor(item._id).OrderCode }}</strong>
+                        <strong>#{{ compensationFor(item._id).MaDonThanhToan }}</strong>
                         <template v-if="compensationFor(item._id).PhuongThucDenBu !== 'TrucTiep'">
                           · ND: <strong>{{ compensationFor(item._id).NoiDungChuyenKhoan }}</strong>
                         </template>
                       </div>
                       <div v-if="compensationFor(item._id).PhuongThucDenBu !== 'TrucTiep'">
                         Cổng PayOS:
-                        <strong :class="compensationFor(item._id).TrangThaiPayOS === 'PAID' ? 'text-success' : 'text-warning'">
-                          {{ compensationFor(item._id).TrangThaiPayOS === 'PAID' ? 'Đã xác nhận PAID' : 'Chờ đối soát / Độc giả báo đã CK' }}
+                        <strong :class="compensationFor(item._id).TrangThaiCongThanhToan === 'PAID' ? 'text-success' : 'text-warning'">
+                          {{ compensationFor(item._id).TrangThaiCongThanhToan === 'PAID' ? 'Đã xác nhận PAID' : 'Chờ đối soát / Độc giả báo đã CK' }}
                         </strong>
                       </div>
                       <div v-else>
@@ -469,13 +469,13 @@
               </p>
               <div class="payos-admin-summary">
                 <div><strong>Phương thức:</strong> {{ selectedPayosTx.PhuongThucDenBu === "TrucTiep" ? "Trả trực tiếp tại quầy thư viện" : "Chuyển khoản qua PayOS" }}</div>
-                <div><strong>Mã {{ selectedPayosTx.PhuongThucDenBu === "TrucTiep" ? "biên nhận" : "đơn PayOS" }}:</strong> <span class="font-mono-code">#{{ selectedPayosTx.OrderCode }}</span></div>
+                <div><strong>Mã {{ selectedPayosTx.PhuongThucDenBu === "TrucTiep" ? "biên nhận" : "đơn PayOS" }}:</strong> <span class="font-mono-code">#{{ selectedPayosTx.MaDonThanhToan }}</span></div>
                 <div><strong>Số tiền đền bù:</strong> <span class="text-danger fw-bold">{{ Number(selectedPayosTx.SoTien || 0).toLocaleString("vi-VN") }} ₫</span></div>
                 <div v-if="selectedPayosTx.PhuongThucDenBu !== 'TrucTiep'"><strong>Nội dung CK:</strong> <span class="font-mono-code">{{ selectedPayosTx.NoiDungChuyenKhoan }}</span></div>
                 <div v-if="selectedPayosTx.PhuongThucDenBu !== 'TrucTiep'">
                   <strong>Trạng thái cổng PayOS:</strong>
-                  <span :class="selectedPayosTx.TrangThaiPayOS === 'PAID' ? 'text-success fw-bold' : 'text-warning fw-bold'">
-                    {{ selectedPayosTx.TrangThaiPayOS === "PAID" ? "Đã xác thực PAID trên PayOS" : "Độc giả báo đã chuyển khoản (Vui lòng kiểm tra sao kê)" }}
+                  <span :class="selectedPayosTx.TrangThaiCongThanhToan === 'PAID' ? 'text-success fw-bold' : 'text-warning fw-bold'">
+                    {{ selectedPayosTx.TrangThaiCongThanhToan === "PAID" ? "Đã xác thực PAID trên PayOS" : "Độc giả báo đã chuyển khoản (Vui lòng kiểm tra sao kê)" }}
                   </span>
                 </div>
                 <div v-if="selectedPayosTx.GhiChuDocGia"><strong>Ghi chú độc giả:</strong> {{ selectedPayosTx.GhiChuDocGia }}</div>
@@ -508,7 +508,7 @@
             </div>
             <div class="modal-body" v-if="selectedPayosBorrow && selectedPayosTx">
               <p class="modal-sub">
-                Từ chối xác nhận đền bù mã đơn <strong class="font-mono-code">#{{ selectedPayosTx.OrderCode }}</strong> của độc giả
+                Từ chối xác nhận đền bù mã đơn <strong class="font-mono-code">#{{ selectedPayosTx.MaDonThanhToan }}</strong> của độc giả
                 <strong>{{ readerName(selectedPayosBorrow.MaDocGia) }}</strong> cho sách <strong>{{ bookName(selectedPayosBorrow.MaSach) }}</strong>.
               </p>
               <div class="mb-3">
@@ -749,11 +749,11 @@ export default {
         const res = await payosService.getByBorrowId(borrowItem._id);
         if (res?.data) {
           await this.fetchData();
-          const st = res.data.TrangThaiPayOS;
+          const st = res.data.TrangThaiCongThanhToan;
           this.$refs.toast?.show(
             st === "PAID"
-              ? `PayOS xác nhận đơn #${res.data.OrderCode} ĐÃ THANH TOÁN (PAID). Bạn có thể duyệt ngay!`
-              : `Trạng thái cổng PayOS cho đơn #${res.data.OrderCode} hiện là: ${st}.`
+              ? `PayOS xác nhận đơn #${res.data.MaDonThanhToan} ĐÃ THANH TOÁN (PAID). Bạn có thể duyệt ngay!`
+              : `Trạng thái cổng PayOS cho đơn #${res.data.MaDonThanhToan} hiện là: ${st}.`
           );
         }
       } catch (err) {

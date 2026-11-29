@@ -6,7 +6,7 @@
  * - Nhân viên / Quản trị viên tự cập nhật hồ sơ cá nhân của chính mình (`PUT /api/nhanvien/:id`
  *   với whitelist trường `HoTenNV`, `SoDienThoai`, `DiaChi` và ảnh đại diện).
  * - Quản trị viên (`ADMIN`) quản lý danh sách nhân sự: xem danh sách, khóa/mở khóa tài khoản nhân viên,
- *   xóa mềm (`deleted = true`) và khôi phục tài khoản nhân viên đã xóa mềm.
+ *   xóa mềm (`DaXoa = true`) và khôi phục tài khoản nhân viên đã xóa mềm.
  * =========================================================================================
  */
 import createApiClient from "./api.service";

@@ -80,7 +80,7 @@ stateDiagram-v2
    - Tự động gán tiền bồi hoàn: `GiaTriBoiThuong = Sach.DonGia`.
    - Tăng số lần vi phạm của độc giả lên 1: `SoLanViPham = SoLanViPham + 1`. Nếu đạt 3 lần, thẻ độc giả bị đưa vào `DanhSachDen`.
 2. **Thanh toán bồi hoàn qua PayOS & Chờ Quản trị viên duyệt**:
-   - Độc giả khởi tạo phiên thanh toán đền bù qua `POST /api/payment/payos/create`. Backend ký HMAC-SHA256 với `PAYOS_CHECKSUM_KEY` và gọi PayOS Merchant API v2 để tạo mã VietQR cùng đường dẫn `CheckoutUrl`.
+   - Độc giả khởi tạo phiên thanh toán đền bù qua `POST /api/payment/payos/create`. Backend ký HMAC-SHA256 với `PAYOS_CHECKSUM_KEY` và gọi PayOS Merchant API v2 để tạo mã VietQR cùng đường dẫn `UrlThanhToan`.
    - Bản ghi giao dịch được lưu trong collection hỗ trợ `giaodichboithuong` với `TrangThaiDuyet = "ChoChuyenKhoan"`.
    - Sau khi độc giả quét mã QR chuyển khoản và bấm **"Tôi đã chuyển khoản — Gửi chờ duyệt"** (hoặc hệ thống đồng bộ `PAID` từ PayOS API/Webhook), giao dịch chuyển sang `TrangThaiDuyet = "ChoDuyet"` và gửi thông báo tới Quản trị viên / Thủ thư.
    - Tại cổng quản lý (`/manager/borrows`), Quản trị viên / Thủ thư kiểm tra mã đơn PayOS, trạng thái thanh toán rồi chọn **Duyệt đền bù** (`DaDuyet`) hoặc **Từ chối đền bù** (`TuChoi` kèm lý do). Khi duyệt hoặc từ chối, hệ thống ghi `nhatkykiemtoan` và gửi thông báo tới hộp thư độc giả.
@@ -93,7 +93,7 @@ stateDiagram-v2
 - Độc giả có thể đăng nhập bằng số điện thoại/mật khẩu hoặc Google Identity Services; STAFF/ADMIN chỉ dùng số điện thoại/mật khẩu.
 - Frontend gửi Google ID Token tới `POST /api/auth/google`; backend xác minh token với Client ID cấu hình, email phải được Google xác minh. Không tin email/tên/Google ID do client tự gửi riêng.
 - Chỉ tìm/liên kết/tạo hồ sơ trong `docgia` và chỉ cấp JWT `USER`; endpoint không xác thực hay cấp phiên nhân viên. Không tạo số điện thoại giả cho hồ sơ Google-only.
-- Khi email Google khớp duy nhất với một hồ sơ độc giả chưa liên kết, gắn `GoogleId`; nếu email/Google ID xung đột hoặc hồ sơ đã xóa mềm thì từ chối, không tạo hồ sơ trùng. Hồ sơ Google-only có thể bổ sung số điện thoại sau trong trang cá nhân.
+- Khi email Google khớp duy nhất với một hồ sơ độc giả chưa liên kết, gắn `MaTaiKhoanGoogle`; nếu email/Google ID xung đột hoặc hồ sơ đã xóa mềm thì từ chối, không tạo hồ sơ trùng. Hồ sơ Google-only có thể bổ sung số điện thoại sau trong trang cá nhân.
 - Tài khoản có trạng thái `Khoa` không được tạo phiên mới bằng bất kỳ phương thức nào: đăng nhập số điện thoại/mật khẩu hoặc Google đều bị từ chối sau khi xác thực danh tính. Với đăng nhập mật khẩu, chỉ thông tin đúng mới nhận thông báo tài khoản bị khóa; thông tin sai vẫn trả lỗi chung để tránh tiết lộ trạng thái. `DanhSachDen` là chế tài mượn sách riêng, không phải trạng thái khóa đăng nhập.
 
 Hệ thống thiết lập 3 vai trò người dùng phân cấp rõ ràng:
@@ -164,7 +164,7 @@ Mọi thao tác cần kiểm tra thêm quyền sở hữu hồ sơ/phiếu ở s
 - Mỗi thao tác thành công trên sách được ghi vào `nhatkykiemtoan`: thêm, sửa (các trường trước/sau), xóa mềm và khôi phục. Tác nhân lấy từ JWT; log có mã/tên nhân viên, mã/tên sách và thời điểm.
 - Vòng đời phiếu mượn ghi các sự kiện độc giả đăng ký, nhân viên duyệt/giao, từ chối, xác nhận trả, ghi nhận mất và Admin xóa phiếu. Mỗi sự kiện lưu snapshot mã/tên sách, mã/tên độc giả, nhân viên chịu trách nhiệm và trạng thái trước/sau khi phù hợp.
 - API log chỉ đọc, chỉ `ADMIN` được truy cập. Log append-only, không cung cấp route sửa/xóa; không lưu mật khẩu, JWT hoặc credential.
-- Xóa sách đặt `deleted=true` và metadata thời gian/nhân viên, không xóa document khỏi MongoDB. Tra cứu công khai và đăng ký/duyệt mượn loại sách đã xóa; phiếu còn mở ngăn xóa mềm. Admin có thể xem danh sách đã xóa và khôi phục; thao tác khôi phục cũng được ghi log.
+- Xóa sách đặt `DaXoa=true` và metadata thời gian/nhân viên, không xóa document khỏi MongoDB. Tra cứu công khai và đăng ký/duyệt mượn loại sách đã xóa; phiếu còn mở ngăn xóa mềm. Admin có thể xem danh sách đã xóa và khôi phục; thao tác khôi phục cũng được ghi log.
 # Thông báo nghiệp vụ đến tài khoản
 
 - Khi Admin khóa/mở khóa thẻ, gỡ danh sách đen hoặc đổi quyền độc giả, backend lưu thông báo vào hộp thư của độc giả đích.

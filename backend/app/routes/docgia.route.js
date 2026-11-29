@@ -48,7 +48,7 @@ router.route("/:id")
 
 /**
  * PUT /api/docgia/:id/restore
- * - Mục đích: Khôi phục hồ sơ độc giả đã bị xóa mềm (`deleted: true` -> `deleted: false`).
+ * - Mục đích: Khôi phục hồ sơ độc giả đã bị xóa mềm (`DaXoa: true` -> `DaXoa: false`).
  * - Phân quyền: Chỉ Quản trị viên (`authorizeAdmin`).
  */
 router.put("/:id/restore", authenticate, authorizeAdmin, controller.restore);

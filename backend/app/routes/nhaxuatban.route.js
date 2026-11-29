@@ -9,7 +9,7 @@
  *   + Các thao tác tra cứu (`GET /`, `GET /:id`) được mở công khai để cả Độc giả, Khách vãng lai và Nhân viên
  *     đều có thể lọc/xem thông tin nhà xuất bản của sách.
  *   + Các thao tác thay đổi dữ liệu (`POST /`, `PUT /:id`, `DELETE /:id`) bắt buộc phải đăng nhập bằng
- *     tài khoản nhân viên (`STAFF` hoặc `ADMIN`) và chỉ chấp nhận 2 trường `TENNXB`, `DiaChi`.
+ *     tài khoản nhân viên (`STAFF` hoặc `ADMIN`) và chỉ chấp nhận 2 trường `TenNXB`, `DiaChi`.
  */
 
 const express = require("express");
@@ -26,7 +26,7 @@ const router = express.Router();
  */
 router.route("/")
     .get(controller.findAll)
-    .post(authenticate, authorizeStaff("STAFF", "ADMIN"), allowFields("TENNXB", "DiaChi"), controller.create);
+    .post(authenticate, authorizeStaff("STAFF", "ADMIN"), allowFields("TenNXB", "DiaChi"), controller.create);
 
 /**
  * Các thao tác trên một Nhà xuất bản cụ thể theo `:id` (`_id` hoặc `MANXB`):
@@ -36,7 +36,7 @@ router.route("/")
  */
 router.route("/:id")
     .get(controller.findOne)
-    .put(authenticate, authorizeStaff("STAFF", "ADMIN"), allowFields("TENNXB", "DiaChi"), controller.update)
+    .put(authenticate, authorizeStaff("STAFF", "ADMIN"), allowFields("TenNXB", "DiaChi"), controller.update)
     .delete(authenticate, authorizeStaff("STAFF", "ADMIN"), controller.delete);
 
 module.exports = router;

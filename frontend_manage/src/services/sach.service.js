@@ -6,7 +6,7 @@
  * - Tra cứu danh sách và chi tiết sách công khai (`skipAuth: true`) cho màn hình `ManagerCatalog` & `ManagerBookDetail`.
  * - Khi Admin xem danh sách sách đã xóa mềm (`params.includeDeleted`), gửi kèm JWT để Backend xác thực quyền `ADMIN`.
  * - Thêm sách mới (`create`), cập nhật thông tin & ảnh bìa sách qua Cloudinary (`update`),
- *   xóa mềm sách (`delete` -> đặt `deleted = true`) và khôi phục sách đã xóa mềm (`restore` - chỉ ADMIN).
+ *   xóa mềm sách (`delete` -> đặt `DaXoa = true`) và khôi phục sách đã xóa mềm (`restore` - chỉ ADMIN).
  * =========================================================================================
  */
 import createApiClient from "./api.service";
@@ -58,7 +58,7 @@ class SachService {
     }
 
     /**
-     * Xóa mềm một đầu sách (`DELETE /api/sach/:id` -> đánh dấu `deleted = true`, ghi Nhật ký kiểm toán).
+     * Xóa mềm một đầu sách (`DELETE /api/sach/:id` -> đánh dấu `DaXoa = true`, ghi Nhật ký kiểm toán).
      * @param {string} id - ObjectId của đầu sách
      */
     async delete(id) {

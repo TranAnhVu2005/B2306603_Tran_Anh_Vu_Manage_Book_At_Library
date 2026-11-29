@@ -6,8 +6,8 @@
  * - Đứng chắn trước các Route/Controller trong `app/routes/*.route.js`.
  * - Không chỉ giải mã chữ ký JWT đơn thuần, middleware `authenticate` còn đối chiếu trực tiếp với
  *   cơ sở dữ liệu MongoDB trên mỗi request để kiểm tra:
- *   1. Token đã bị đăng xuất/thu hồi trong `jwt_revocations` chưa.
- *   2. Tài khoản còn tồn tại hay đã bị xóa mềm (`deleted: true`).
+ *   1. Token đã bị đăng xuất/thu hồi trong `phienbithuhoi` chưa.
+ *   2. Tài khoản còn tồn tại hay đã bị xóa mềm (`DaXoa: true`).
  *   3. Tài khoản nhân viên có đang bị khóa (`TrangThaiThe: "Khoa"`) hay không.
  *   4. Phiên bản token (`sessionVersion` trong JWT so với `PhienBanToken` trong DB) có khớp không —
  *      giúp vô hiệu hóa ngay lập tức mọi JWT cũ khi tài khoản bị khóa hoặc thu hồi phiên.
@@ -50,7 +50,7 @@ async function authenticate(req, res, next) {
         if (!["reader", "staff"].includes(decoded.type) || !decoded.id) {
             return next(new ApiError(401, "Token xác thực không hợp lệ."));
         }
-        // Kiểm tra xem token này đã bị người dùng đăng xuất (nằm trong collection jwt_revocations) hay chưa
+        // Kiểm tra xem token này đã bị người dùng đăng xuất (nằm trong collection phienbithuhoi) hay chưa
         if (await TokenRevocation.isRevoked(token)) {
             return next(new ApiError(401, "Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại."));
         }
@@ -61,12 +61,12 @@ async function authenticate(req, res, next) {
         const currentAccount = id
             ? await MongoDB.client.db().collection(collection).findOne({ _id: id }, {
                 projection: decoded.type === "staff"
-                    ? { ChucVu: 1, TrangThaiThe: 1, PhienBanToken: 1, deleted: 1 }
-                    : { VaiTro: 1, TrangThaiThe: 1, PhienBanToken: 1, deleted: 1 },
+                    ? { ChucVu: 1, TrangThaiThe: 1, PhienBanToken: 1, DaXoa: 1 }
+                    : { VaiTro: 1, TrangThaiThe: 1, PhienBanToken: 1, DaXoa: 1 },
             })
             : null;
-        // Từ chối ngay nếu tài khoản không tồn tại hoặc đã bị Admin xóa mềm (deleted === true)
-        if (!currentAccount || currentAccount.deleted === true) return next(new ApiError(401, "Tài khoản không còn hợp lệ hoặc đã bị xóa."));
+        // Từ chối ngay nếu tài khoản không tồn tại hoặc đã bị Admin xóa mềm (DaXoa === true)
+        if (!currentAccount || currentAccount.DaXoa === true) return next(new ApiError(401, "Tài khoản không còn hợp lệ hoặc đã bị xóa."));
         // Nhân viên bị khóa tài khoản sẽ bị chặn hoàn toàn khỏi mọi API yêu cầu xác thực
         if (decoded.type === "staff" && currentAccount.TrangThaiThe === "Khoa") {
             return next(new ApiError(401, "Tài khoản nhân viên đã bị khóa. Vui lòng liên hệ quản trị viên."));

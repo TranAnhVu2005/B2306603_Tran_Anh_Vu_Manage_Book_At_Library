@@ -4,7 +4,7 @@ Dự án áp dụng phong cách **Neo-brutalism** theo mô tả thiết kế ng�
 
 > Header/Footer và các trang xác thực được phép cập nhật hình thức, trạng thái, điều hướng, responsive và typography để thống nhất với Neo-brutalism. Giữ nguyên toàn bộ nội dung text đã được người dùng biên tập và giữ các ảnh nền.
 
-Frontend sử dụng đúng tên trường CDM từ API (`VaiTro`, `ChucVu`, `TENNXB`, `GiaTriBoiThuong`, ...). Các phiếu mượn chỉ chứa `MaDocGia` và `MaSach`; màn hình cần tên hoặc thông tin tham chiếu phải tra cứu collection độc giả/sách ở phía frontend, không kỳ vọng API trả object lồng ghép.
+Frontend sử dụng đúng tên trường CDM từ API (`VaiTro`, `ChucVu`, `TenNXB`, `GiaTriBoiThuong`, ...). Các phiếu mượn chỉ chứa `MaDocGia` và `MaSach`; màn hình cần tên hoặc thông tin tham chiếu phải tra cứu collection độc giả/sách ở phía frontend, không kỳ vọng API trả object lồng ghép.
 
 ## 0. Phân tách ứng dụng và domain
 
@@ -159,7 +159,7 @@ Admin sử dụng toàn bộ điều hướng và nghiệp vụ thủ thư, cộ
    * Nếu API chi tiết trả HTTP 404, hiển thị trang 404 tài nguyên với đường dẫn quay lại tra cứu; lỗi mạng/server phải hiển thị lỗi tải và nút thử lại, không giả thành tài nguyên không tồn tại. Áp dụng cho chi tiết sách trên cả hai cổng.
    * Mã, tên, số điện thoại và vai trò/chức vụ hiển thị theo đúng loại hồ sơ; các cột thẻ/vi phạm không áp dụng cho nhân viên, không hiển thị mật khẩu.
 4. **Xóa mềm sách (`/manager/books`)**:
-   * Nút xóa chuyển sách sang `deleted=true`; sách biến mất khỏi tra cứu/mượn mới nhưng giữ nguyên dữ liệu và lịch sử.
+   * Nút xóa chuyển sách sang `DaXoa=true`; sách biến mất khỏi tra cứu/mượn mới nhưng giữ nguyên dữ liệu và lịch sử.
    * Chỉ ADMIN có thể mở danh sách đã xóa mềm và khôi phục sách.
 
 ---

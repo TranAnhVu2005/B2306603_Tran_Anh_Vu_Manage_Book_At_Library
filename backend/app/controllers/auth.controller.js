@@ -11,7 +11,7 @@
  *   3. `loginWithGoogle`: Đăng nhập hoặc tự động tạo thẻ Độc giả qua Google Identity Services (chỉ cấp quyền `USER`).
  *   4. `registerDocGia`: Đăng ký thẻ bạn đọc trực tuyến mới.
  *   5. `getMe`: Truy xuất thông tin hồ sơ hiện tại từ JWT (chỉ trả các trường CDM chuẩn, không bao giờ trả `MatKhau`).
- *   6. `logout`: Thu hồi phiên đăng nhập bằng cách đưa hash của JWT vào danh sách đen `jwt_revocations`.
+ *   6. `logout`: Thu hồi phiên đăng nhập bằng cách đưa hash của JWT vào danh sách đen `phienbithuhoi`.
  */
 
 const DocGiaService = require("../services/docgia.service");
@@ -305,7 +305,7 @@ class AuthController {
     /**
      * Xử lý POST `/api/auth/logout` — Đăng xuất và thu hồi JWT hiện tại.
      * - Đầu vào: `req.authToken` (chuỗi JWT) và `req.user.exp` (thời điểm hết hạn của token).
-     * - Kết quả: Lưu hash của token vào collection `jwt_revocations` và trả về HTTP 200 OK.
+     * - Kết quả: Lưu hash của token vào collection `phienbithuhoi` và trả về HTTP 200 OK.
      */
     async logout(req, res, next) {
         try {

@@ -546,21 +546,21 @@ async function runTests() {
         const readerSessionAfterDelete = await request("GET", "/api/auth/me", null, { Authorization: `Bearer ${temporaryReaderToken}` });
         const hiddenReader = await request("GET", "/api/docgia", null, { Authorization: `Bearer ${temporaryAdminToken}` });
         const deletedReaders = await request("GET", "/api/docgia?includeDeleted=true", null, { Authorization: `Bearer ${temporaryAdminToken}` });
-        if (readerDelete.status !== 200 || readerDocument?.deleted !== true || readerLoginAfterDelete.status !== 401 || readerSessionAfterDelete.status !== 401 || hiddenReader.data.some(item => item.MaDocGia === temporaryReaderId) || !deletedReaders.data.some(item => item.MaDocGia === temporaryReaderId && item.DeletedAt && item.DeletedBy)) {
-            throw new Error(`Độc giả phải được ẩn mềm, giữ document, mất quyền đăng nhập và chỉ xuất hiện trong danh sách Admin; delete=${readerDelete.status}, deleted=${readerDocument?.deleted}, login=${readerLoginAfterDelete.status}, oldSession=${readerSessionAfterDelete.status}, activeList=${Array.isArray(hiddenReader.data) && hiddenReader.data.some(item => item.MaDocGia === temporaryReaderId)}, adminList=${Array.isArray(deletedReaders.data) && deletedReaders.data.some(item => item.MaDocGia === temporaryReaderId && item.DeletedAt && item.DeletedBy)}`);
+        if (readerDelete.status !== 200 || readerDocument?.DaXoa !== true || readerLoginAfterDelete.status !== 401 || readerSessionAfterDelete.status !== 401 || hiddenReader.data.some(item => item.MaDocGia === temporaryReaderId) || !deletedReaders.data.some(item => item.MaDocGia === temporaryReaderId && item.ThoiGianXoa && item.MaNguoiXoa)) {
+            throw new Error(`Độc giả phải được ẩn mềm, giữ document, mất quyền đăng nhập và chỉ xuất hiện trong danh sách Admin; delete=${readerDelete.status}, DaXoa=${readerDocument?.DaXoa}, login=${readerLoginAfterDelete.status}, oldSession=${readerSessionAfterDelete.status}, activeList=${Array.isArray(hiddenReader.data) && hiddenReader.data.some(item => item.MaDocGia === temporaryReaderId)}, adminList=${Array.isArray(deletedReaders.data) && deletedReaders.data.some(item => item.MaDocGia === temporaryReaderId && item.ThoiGianXoa && item.MaNguoiXoa)}`);
         }
         const readerRestore = await request("PUT", `/api/docgia/${temporaryReaderObjectId}/restore`, {}, { Authorization: `Bearer ${temporaryAdminToken}` });
         const readerLoginAfterRestore = await request("POST", "/api/auth/login", { phone: temporaryReaderPhone, password: "reader_test_password" });
         const oldReaderSessionAfterRestore = await request("GET", "/api/auth/me", null, { Authorization: `Bearer ${temporaryReaderToken}` });
-        if (readerRestore.status !== 200 || readerLoginAfterRestore.status !== 200 || oldReaderSessionAfterRestore.status !== 401 || Object.hasOwn(readerRestore.data.data, "deleted")) {
-            throw new Error(`Khôi phục độc giả phải xóa metadata xóa mềm và cho phép đăng nhập lại bằng số điện thoại; restore=${readerRestore.status}, login=${readerLoginAfterRestore.status}, oldSession=${oldReaderSessionAfterRestore.status}, hasDeleted=${Object.hasOwn(readerRestore.data?.data || {}, "deleted")}`);
+        if (readerRestore.status !== 200 || readerLoginAfterRestore.status !== 200 || oldReaderSessionAfterRestore.status !== 401 || Object.hasOwn(readerRestore.data.data, "DaXoa")) {
+            throw new Error(`Khôi phục độc giả phải xóa metadata xóa mềm và cho phép đăng nhập lại bằng số điện thoại; restore=${readerRestore.status}, login=${readerLoginAfterRestore.status}, oldSession=${oldReaderSessionAfterRestore.status}, hasDeleted=${Object.hasOwn(readerRestore.data?.data || {}, "DaXoa")}`);
         }
         temporaryReaderToken = readerLoginAfterRestore.data.token;
 
         const staffDelete = await request("DELETE", `/api/nhanvien/${createdNotificationStaffId}`, null, { Authorization: `Bearer ${temporaryAdminToken}` });
         const staffDocument = await MongoDB.client.db().collection("nhanvien").findOne({ _id: new ObjectId(createdNotificationStaffId) });
         const staffLoginAfterDelete = await request("POST", "/api/auth/staff-login", { phone: createdNotificationStaffPhone, password: "notification_staff_password" });
-        if (staffDelete.status !== 200 || staffDocument?.deleted !== true || staffLoginAfterDelete.status !== 401) {
+        if (staffDelete.status !== 200 || staffDocument?.DaXoa !== true || staffLoginAfterDelete.status !== 401) {
             throw new Error("Nhân viên phải được xóa mềm và không đăng nhập được sau khi bị xóa.");
         }
         const staffRestore = await request("PUT", `/api/nhanvien/${createdNotificationStaffId}/restore`, {}, { Authorization: `Bearer ${temporaryAdminToken}` });
@@ -729,7 +729,7 @@ async function runTests() {
         const publisher = await request("GET", "/api/nhaxuatban/NXB-0001");
         if (
             publisher.status !== 200 ||
-            !hasOnlyFields(publisher.data, ["_id", "MaNXB", "TENNXB", "DiaChi"])
+            !hasOnlyFields(publisher.data, ["_id", "MaNXB", "TenNXB", "DiaChi"])
         ) {
             throw new Error(`Kỳ vọng response nhà xuất bản chỉ gồm trường trong CDM, nhận status=${publisher.status}`);
         }
@@ -1400,7 +1400,7 @@ async function runTests() {
         const googleEmail = `${googleId}@example.test`;
         await readers.updateOne(
             { MaDocGia: temporaryReaderId },
-            { $set: { GoogleId: googleId, Email: googleEmail } }
+            { $set: { MaTaiKhoanGoogle: googleId, ThuDienTu: googleEmail } }
         );
         const originalGoogleVerifier = GoogleAuthService.verifyIdToken;
         let lockedGoogleLogin;

@@ -86,7 +86,7 @@ class ChatbotService {
     async buildLibraryContext(user = null) {
         const [books, genres, publishers] = await Promise.all([
             this.Sach.find(
-                { deleted: { $ne: true } },
+                { DaXoa: { $ne: true } },
                 {
                     projection: {
                         _id: 1,
@@ -108,7 +108,7 @@ class ChatbotService {
             this.TheLoai.find({}, { projection: { _id: 1, MaTheLoai: 1, TenTheLoai: 1, MoTa: 1 } })
                 .sort({ MaTheLoai: 1 })
                 .toArray(),
-            this.NhaXuatBan.find({}, { projection: { _id: 1, MaNXB: 1, TENNXB: 1, DiaChi: 1 } })
+            this.NhaXuatBan.find({}, { projection: { _id: 1, MaNXB: 1, TenNXB: 1, DiaChi: 1 } })
                 .sort({ MaNXB: 1 })
                 .toArray(),
         ]);
@@ -130,7 +130,7 @@ class ChatbotService {
                 MaTheLoai: b.MaTheLoai,
                 TenTheLoai: genre?.TenTheLoai || "Chưa phân loại",
                 MaNXB: b.MaNXB,
-                TENNXB: pub?.TENNXB || b.MaNXB || "Không rõ",
+                TenNXB: pub?.TenNXB || b.MaNXB || "Không rõ",
                 HinhAnh: b.HinhAnh || "",
                 MoTa: b.MoTa || "Chưa có mô tả chi tiết cho đầu sách này.",
             };
@@ -140,7 +140,7 @@ class ChatbotService {
         if (user?.type === "reader" && user?.username) {
             const [reader, borrows, transactions] = await Promise.all([
                 this.DocGia.findOne(
-                    { MaDocGia: user.username, deleted: { $ne: true } },
+                    { MaDocGia: user.username, DaXoa: { $ne: true } },
                     { projection: { MaDocGia: 1, HoLot: 1, Ten: 1, TrangThaiThe: 1, SoLanViPham: 1 } }
                 ),
                 this.TheoDoi.find({ MaDocGia: user.username })
@@ -174,11 +174,11 @@ class ChatbotService {
                         GhiChu: item.GhiChu || "",
                     })),
                     transactions: transactions.map((tx) => ({
-                        OrderCode: tx.OrderCode,
+                        MaDonThanhToan: tx.MaDonThanhToan,
                         MaSach: tx.MaSach,
                         TenSach: tx.TenSach,
                         SoTien: tx.SoTien,
-                        TrangThaiPayOS: tx.TrangThaiPayOS,
+                        TrangThaiCongThanhToan: tx.TrangThaiCongThanhToan,
                         TrangThaiDuyet: tx.TrangThaiDuyet,
                         LyDoTuChoi: tx.LyDoTuChoi || null,
                     })),
@@ -188,7 +188,7 @@ class ChatbotService {
             const [staff, pendingCount, pickupCount, borrowingCount, lostCount, pendingPayosCount] =
                 await Promise.all([
                     this.NhanVien.findOne(
-                        { MSNV: user.username, deleted: { $ne: true } },
+                        { MSNV: user.username, DaXoa: { $ne: true } },
                         { projection: { MSNV: 1, HoTenNV: 1, ChucVu: 1 } }
                     ),
                     this.TheoDoi.countDocuments({ TrangThai: "ChoDuyet" }),
@@ -241,13 +241,13 @@ class ChatbotService {
             .join("\n");
 
         const publishersText = publishers
-            .map((p) => `- [${p.MaNXB}] ${p.TENNXB} (Địa chỉ: ${p.DiaChi || "—"})`)
+            .map((p) => `- [${p.MaNXB}] ${p.TenNXB} (Địa chỉ: ${p.DiaChi || "—"})`)
             .join("\n");
 
         const booksText = books
             .map(
                 (b) =>
-                    `- Mã: ${b.MaSach} | Tên: "${b.TenSach}" | Tác giả: ${b.TacGia} | Thể loại: ${b.TenTheLoai} (${b.MaTheLoai}) | NXB: ${b.TENNXB} | Năm XB: ${b.NamXuatBan} | Đơn giá/Đền bù: ${b.DonGia.toLocaleString("vi-VN")} ₫ | Tồn kho: ${b.SoQuyen} quyển (${b.SoQuyen > 0 ? "Còn sách" : "Tạm hết sách"}) | Nội dung: ${b.MoTa}`
+                    `- Mã: ${b.MaSach} | Tên: "${b.TenSach}" | Tác giả: ${b.TacGia} | Thể loại: ${b.TenTheLoai} (${b.MaTheLoai}) | NXB: ${b.TenNXB} | Năm XB: ${b.NamXuatBan} | Đơn giá/Đền bù: ${b.DonGia.toLocaleString("vi-VN")} ₫ | Tồn kho: ${b.SoQuyen} quyển (${b.SoQuyen > 0 ? "Còn sách" : "Tạm hết sách"}) | Nội dung: ${b.MoTa}`
             )
             .join("\n");
 
@@ -272,7 +272,7 @@ class ChatbotService {
                     ? `- Giao dịch đền bù mất sách PayOS:\n${userContext.transactions
                           .map(
                               (t) =>
-                                  `  * Đơn PayOS #${t.OrderCode} cho sách "${t.TenSach}" (${t.SoTien.toLocaleString("vi-VN")} ₫) - PayOS: ${t.TrangThaiPayOS} - Trạng thái duyệt: ${t.TrangThaiDuyet}${t.LyDoTuChoi ? ` (Lý do từ chối: ${t.LyDoTuChoi})` : ""}`
+                                  `  * Đơn PayOS #${t.MaDonThanhToan} cho sách "${t.TenSach}" (${t.SoTien.toLocaleString("vi-VN")} ₫) - PayOS: ${t.TrangThaiCongThanhToan} - Trạng thái duyệt: ${t.TrangThaiDuyet}${t.LyDoTuChoi ? ` (Lý do từ chối: ${t.LyDoTuChoi})` : ""}`
                           )
                           .join("\n")}`
                     : "",
@@ -447,7 +447,7 @@ ${sessionText}
             const codeNorm = normalizeText(book.MaSach);
             const genreNorm = normalizeText(book.TenTheLoai);
             const descNorm = normalizeText(book.MoTa);
-            const pubNorm = normalizeText(book.TENNXB);
+            const pubNorm = normalizeText(book.TenNXB);
 
             if (qNorm.includes(codeNorm)) score += 100;
             if (rNorm.includes(codeNorm)) score += 60;

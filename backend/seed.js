@@ -8,7 +8,7 @@ const { dateFromCalendarKey } = require("./app/utils/date.util");
  * SCRIPT KHỞI TẠO DỮ LIỆU MẪU CSDL CHUẨN BÁO CÁO CT449 (SEED DATA)
  * =========================================================================================
  * Khởi tạo 5 collections cốt lõi:
- * 1. nhaxuatban: MaNXB, TENNXB, DiaChi
+ * 1. nhaxuatban: MaNXB, TenNXB, DiaChi
  * 2. sach: MaSach, TenSach, DonGia, SoQuyen, NamXuatBan, MaNXB, TacGia, HinhAnh, MoTa
  * 3. docgia: MaDocGia, HoLot, Ten, NgaySinh, Phai (Integer: 1:Nam, 0:Nữ), DiaChi, DienThoai, MatKhau (Bcrypt), VaiTro, SoLanViPham, TrangThaiThe
  * 4. nhanvien: MSNV, HoTenNV, MatKhau (Bcrypt), ChucVu, SoDienThoai, DiaChi
@@ -35,35 +35,35 @@ async function seedData() {
         const nxbList = [
             {
                 MaNXB: "NXB-0001",
-                TENNXB: "NXB Giáo Dục Việt Nam",
+                TenNXB: "NXB Giáo Dục Việt Nam",
                 DiaChi: "81 Trần Hưng Đạo, Hoàn Kiếm, Hà Nội",
                 CreatedAt: new Date(),
                 UpdatedAt: new Date()
             },
             {
                 MaNXB: "NXB-0002",
-                TENNXB: "NXB Trẻ",
+                TenNXB: "NXB Trẻ",
                 DiaChi: "161B Lý Chính Thắng, Phường Võ Thị Sáu, Quận 3, TP.HCM",
                 CreatedAt: new Date(),
                 UpdatedAt: new Date()
             },
             {
                 MaNXB: "NXB-0003",
-                TENNXB: "NXB Khoa Học Kỹ Thuật",
+                TenNXB: "NXB Khoa Học Kỹ Thuật",
                 DiaChi: "70 Trần Hưng Đạo, Hoàn Kiếm, Hà Nội",
                 CreatedAt: new Date(),
                 UpdatedAt: new Date()
             },
             {
                 MaNXB: "NXB-0004",
-                TENNXB: "NXB Tri Thức",
+                TenNXB: "NXB Tri Thức",
                 DiaChi: "53 Nguyễn Du, Hai Bà Trưng, Hà Nội",
                 CreatedAt: new Date(),
                 UpdatedAt: new Date()
             },
             {
                 MaNXB: "NXB-0005",
-                TENNXB: "NXB Lao Động",
+                TenNXB: "NXB Lao Động",
                 DiaChi: "175 Giảng Võ, Đống Đa, Hà Nội",
                 CreatedAt: new Date(),
                 UpdatedAt: new Date()

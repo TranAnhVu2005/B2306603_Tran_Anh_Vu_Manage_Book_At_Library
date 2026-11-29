@@ -140,7 +140,7 @@ class TheoDoiMuonSachService {
         }
 
         // 3. Kiểm tra sách và tồn kho
-        const sach = await this.Sach.findOne({ MaSach: maSach, deleted: { $ne: true } });
+        const sach = await this.Sach.findOne({ MaSach: maSach, DaXoa: { $ne: true } });
         if (!sach) {
             throw new Error(`Cuốn sách với mã '${maSach}' không tồn tại.`);
         }
@@ -215,14 +215,14 @@ class TheoDoiMuonSachService {
         }
 
         // Kiểm tra lại tồn kho sách trước khi duyệt
-        const sach = await this.Sach.findOne({ MaSach: record.MaSach, deleted: { $ne: true } });
+        const sach = await this.Sach.findOne({ MaSach: record.MaSach, DaXoa: { $ne: true } });
         if (!sach || sach.SoQuyen <= 0) {
             throw new Error(`Sách '${record.MaSach}' đã hết trong kho, không thể duyệt.`);
         }
 
         // Trừ kho có điều kiện; phiếu có thể bị hủy đồng thời trong lúc kiểm tra.
         const stockUpdate = await this.Sach.updateOne(
-            { MaSach: record.MaSach, SoQuyen: { $gt: 0 }, deleted: { $ne: true } },
+            { MaSach: record.MaSach, SoQuyen: { $gt: 0 }, DaXoa: { $ne: true } },
             { $inc: { SoQuyen: -1 }, $set: { UpdatedAt: new Date() } }
         );
         if (!stockUpdate.modifiedCount) {

@@ -29,18 +29,18 @@ const transactionPublicFields = {
     TenDocGia: 1,
     MaSach: 1,
     TenSach: 1,
-    OrderCode: 1,
+    MaDonThanhToan: 1,
     PhuongThucDenBu: 1,
     SoTien: 1,
     NoiDungChuyenKhoan: 1,
-    PaymentLinkId: 1,
-    CheckoutUrl: 1,
-    QrCode: 1,
-    VietQrImageUrl: 1,
-    Bin: 1,
-    AccountNumber: 1,
-    AccountName: 1,
-    TrangThaiPayOS: 1,
+    MaLienKetThanhToan: 1,
+    UrlThanhToan: 1,
+    DuLieuMaQR: 1,
+    UrlAnhMaVietQR: 1,
+    MaNganHang: 1,
+    SoTaiKhoan: 1,
+    TenChuTaiKhoan: 1,
+    TrangThaiCongThanhToan: 1,
     TrangThaiDuyet: 1,
     XacMinhTuDong: 1,
     GhiChuDocGia: 1,
@@ -124,7 +124,7 @@ function verifyWebhookSignature(webhookBody, checksumKey) {
     return crypto.timingSafeEqual(Buffer.from(expectedSignature, "utf8"), Buffer.from(provided, "utf8"));
 }
 
-function buildVietQrImageUrl({ bin, accountNumber, amount, description, accountName }) {
+function buildUrlAnhMaVietQR({ bin, accountNumber, amount, description, accountName }) {
     if (!bin || !accountNumber) return "";
     const params = new URLSearchParams();
     if (amount) params.set("amount", String(amount));
@@ -155,7 +155,7 @@ class PayosService {
 
     async notifyAllStaffAndAdmins(type, title, message, reference) {
         const staffList = await this.NhanVien.find(
-            { deleted: { $ne: true }, TrangThaiThe: { $ne: "Khoa" }, ChucVu: { $in: ["ADMIN", "STAFF"] } },
+            { DaXoa: { $ne: true }, TrangThaiThe: { $ne: "Khoa" }, ChucVu: { $in: ["ADMIN", "STAFF"] } },
             { projection: { MSNV: 1 } }
         ).toArray();
 
@@ -234,17 +234,17 @@ class PayosService {
      * và gửi thông báo cho toàn bộ Thủ thư / Quản trị viên.
      */
     async syncTransactionWithPayos(tx) {
-        if (!tx || tx.PhuongThucDenBu === "TrucTiep" || !tx.OrderCode || tx.TrangThaiPayOS === "PAID") return tx;
+        if (!tx || tx.PhuongThucDenBu === "TrucTiep" || !tx.MaDonThanhToan || tx.TrangThaiCongThanhToan === "PAID") return tx;
 
         try {
-            const remote = await this.callPayosGetLink(tx.OrderCode);
+            const remote = await this.callPayosGetLink(tx.MaDonThanhToan);
             if (!remote || !remote.status) return tx;
 
             const remoteStatus = String(remote.status).toUpperCase();
-            if (remoteStatus === tx.TrangThaiPayOS) return tx;
+            if (remoteStatus === tx.TrangThaiCongThanhToan) return tx;
 
             const updates = {
-                TrangThaiPayOS: remoteStatus,
+                TrangThaiCongThanhToan: remoteStatus,
                 UpdatedAt: new Date(),
             };
 
@@ -264,7 +264,7 @@ class PayosService {
                     { _id: new ObjectId(tx.MaPhieuMuon) },
                     {
                         $set: {
-                            GhiChu: `Đã thanh toán đền bù qua PayOS (#${tx.OrderCode}: ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫) — Chờ quản trị viên duyệt`,
+                            GhiChu: `Đã thanh toán đền bù qua PayOS (#${tx.MaDonThanhToan}: ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫) — Chờ quản trị viên duyệt`,
                             UpdatedAt: new Date(),
                         },
                     }
@@ -272,7 +272,7 @@ class PayosService {
                 await this.notifyAllStaffAndAdmins(
                     "DEN_BU_PAYOS_CHO_DUYET",
                     "Có giao dịch đền bù mất sách mới qua PayOS",
-                    `Độc giả ${tx.TenDocGia || tx.MaDocGia} đã thanh toán ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫ (Mã đơn #${tx.OrderCode}) đền bù sách “${tx.TenSach || tx.MaSach}”. Vui lòng kiểm tra và duyệt.`,
+                    `Độc giả ${tx.TenDocGia || tx.MaDocGia} đã thanh toán ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫ (Mã đơn #${tx.MaDonThanhToan}) đền bù sách “${tx.TenSach || tx.MaSach}”. Vui lòng kiểm tra và duyệt.`,
                     tx.MaPhieuMuon
                 );
             }
@@ -288,7 +288,7 @@ class PayosService {
      *   - Nếu phiếu đang `DangMuon`, tự động gọi `BorrowService.baoMatDocGia()` để chuyển sang `MatSach`.
      *   - Nếu đã có giao dịch chưa duyệt cùng phương thức (và không ép tạo mới `forceNew`), trả lại giao dịch đó.
      *   - Nếu `TrucTiep`: tạo biên nhận trạng thái `ChoDuyet`, thông báo quầy thư viện & ghi AuditLog.
-     *   - Nếu `PayOS`: gọi PayOS API tạo CheckoutUrl + VietQrImageUrl và lưu trạng thái `ChoChuyenKhoan`.
+     *   - Nếu `PayOS`: gọi PayOS API tạo UrlThanhToan + UrlAnhMaVietQR và lưu trạng thái `ChoChuyenKhoan`.
      */
     async reportLostAndCreatePayment(borrowId, maDocGia, payload = {}) {
         if (!ObjectId.isValid(borrowId)) {
@@ -347,7 +347,7 @@ class PayosService {
                 }
                 if (existing.TrangThaiDuyet === "ChoChuyenKhoan") {
                     const synced = await this.syncTransactionWithPayos(existing);
-                    if (synced.TrangThaiPayOS === "PENDING" || synced.TrangThaiPayOS === "PAID") {
+                    if (synced.TrangThaiCongThanhToan === "PENDING" || synced.TrangThaiCongThanhToan === "PAID") {
                         return await this.findById(synced._id);
                     }
                 }
@@ -372,18 +372,18 @@ class PayosService {
                 TenDocGia: readerName,
                 MaSach: borrowRecord.MaSach,
                 TenSach: sach?.TenSach || borrowRecord.MaSach,
-                OrderCode: orderCode,
+                MaDonThanhToan: orderCode,
                 PhuongThucDenBu: "TrucTiep",
                 SoTien: Number(borrowRecord.GiaTriBoiThuong || sach?.DonGia || 0),
                 NoiDungChuyenKhoan: `TRUCTIEP-${String(orderCode).slice(-6)}`,
-                PaymentLinkId: null,
-                CheckoutUrl: null,
-                QrCode: null,
-                VietQrImageUrl: null,
-                Bin: null,
-                AccountNumber: null,
-                AccountName: null,
-                TrangThaiPayOS: "DIRECT_COUNTER",
+                MaLienKetThanhToan: null,
+                UrlThanhToan: null,
+                DuLieuMaQR: null,
+                UrlAnhMaVietQR: null,
+                MaNganHang: null,
+                SoTaiKhoan: null,
+                TenChuTaiKhoan: null,
+                TrangThaiCongThanhToan: "DIRECT_COUNTER",
                 TrangThaiDuyet: "ChoDuyet",
                 XacMinhTuDong: false,
                 GhiChuDocGia: ghiChu,
@@ -418,7 +418,7 @@ class PayosService {
                 actorType: "reader",
                 actorId: borrowRecord.MaDocGia,
                 Details: {
-                    OrderCode: directDoc.OrderCode,
+                    MaDonThanhToan: directDoc.MaDonThanhToan,
                     PhuongThucDenBu: "TrucTiep",
                     compensation: directDoc.SoTien,
                     TrangThaiDuyet: "ChoDuyet",
@@ -460,7 +460,7 @@ class PayosService {
             cancelUrl,
         });
 
-        const vietQrImageUrl = buildVietQrImageUrl({
+        const vietQrImageUrl = buildUrlAnhMaVietQR({
             bin: payosData.bin,
             accountNumber: payosData.accountNumber,
             amount: payosData.amount || soTien,
@@ -474,18 +474,18 @@ class PayosService {
             TenDocGia: readerName,
             MaSach: borrowRecord.MaSach,
             TenSach: sach?.TenSach || borrowRecord.MaSach,
-            OrderCode: Number(payosData.orderCode || orderCode),
+            MaDonThanhToan: Number(payosData.orderCode || orderCode),
             PhuongThucDenBu: "PayOS",
             SoTien: Number(payosData.amount || soTien),
             NoiDungChuyenKhoan: String(payosData.description || description),
-            PaymentLinkId: payosData.paymentLinkId || null,
-            CheckoutUrl: payosData.checkoutUrl || null,
-            QrCode: payosData.qrCode || null,
-            VietQrImageUrl: vietQrImageUrl || null,
-            Bin: payosData.bin || null,
-            AccountNumber: payosData.accountNumber || null,
-            AccountName: payosData.accountName || null,
-            TrangThaiPayOS: String(payosData.status || "PENDING").toUpperCase(),
+            MaLienKetThanhToan: payosData.paymentLinkId || null,
+            UrlThanhToan: payosData.checkoutUrl || null,
+            DuLieuMaQR: payosData.qrCode || null,
+            UrlAnhMaVietQR: vietQrImageUrl || null,
+            MaNganHang: payosData.bin || null,
+            SoTaiKhoan: payosData.accountNumber || null,
+            TenChuTaiKhoan: payosData.accountName || null,
+            TrangThaiCongThanhToan: String(payosData.status || "PENDING").toUpperCase(),
             TrangThaiDuyet: "ChoChuyenKhoan",
             XacMinhTuDong: false,
             GhiChuDocGia: ghiChu,
@@ -509,7 +509,7 @@ class PayosService {
             actorType: "reader",
             actorId: borrowRecord.MaDocGia,
             Details: {
-                OrderCode: doc.OrderCode,
+                MaDonThanhToan: doc.MaDonThanhToan,
                 compensation: doc.SoTien,
                 TrangThaiDuyet: "ChoChuyenKhoan",
                 GhiChuDocGia: ghiChu,
@@ -600,7 +600,7 @@ class PayosService {
             }
         );
 
-        const payosVerifiedNote = tx.TrangThaiPayOS === "PAID"
+        const payosVerifiedNote = tx.TrangThaiCongThanhToan === "PAID"
             ? "Đã thanh toán trên PayOS"
             : "Độc giả xác nhận đã chuyển khoản";
 
@@ -608,7 +608,7 @@ class PayosService {
             { _id: borrowRecord._id },
             {
                 $set: {
-                    GhiChu: `${extraNote || "Báo mất sách"} (${payosVerifiedNote} #${tx.OrderCode}: ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫ — Đang chờ quản trị viên duyệt)`,
+                    GhiChu: `${extraNote || "Báo mất sách"} (${payosVerifiedNote} #${tx.MaDonThanhToan}: ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫ — Đang chờ quản trị viên duyệt)`,
                     UpdatedAt: now,
                 },
             }
@@ -625,9 +625,9 @@ class PayosService {
             actorType: "reader",
             actorId: String(maDocGia),
             Details: {
-                OrderCode: tx.OrderCode,
+                MaDonThanhToan: tx.MaDonThanhToan,
                 compensation: tx.SoTien,
-                TrangThaiPayOS: tx.TrangThaiPayOS,
+                TrangThaiCongThanhToan: tx.TrangThaiCongThanhToan,
                 TrangThaiDuyet: "ChoDuyet",
             },
         });
@@ -635,7 +635,7 @@ class PayosService {
         await this.notifyAllStaffAndAdmins(
             "DEN_BU_PAYOS_CHO_DUYET",
             "Yêu cầu duyệt đền bù mất sách qua PayOS",
-            `Độc giả ${tx.TenDocGia || tx.MaDocGia} đã xác nhận chuyển khoản ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫ (Mã đơn #${tx.OrderCode}) đền bù cuốn “${tx.TenSach || tx.MaSach}”. Vui lòng kiểm tra và xét duyệt.`,
+            `Độc giả ${tx.TenDocGia || tx.MaDocGia} đã xác nhận chuyển khoản ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫ (Mã đơn #${tx.MaDonThanhToan}) đền bù cuốn “${tx.TenSach || tx.MaSach}”. Vui lòng kiểm tra và xét duyệt.`,
             String(borrowRecord._id)
         );
 
@@ -644,7 +644,7 @@ class PayosService {
             recipientType: "docgia",
             type: "DEN_BU_PAYOS_DA_GUI",
             title: "Đã gửi xác nhận đền bù mất sách",
-            message: `Yêu cầu xác nhận chuyển khoản đền bù cuốn “${tx.TenSach || tx.MaSach}” (Mã đơn #${tx.OrderCode} - ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫) đã được gửi. Vui lòng đợi quản trị viên xét duyệt.`,
+            message: `Yêu cầu xác nhận chuyển khoản đền bù cuốn “${tx.TenSach || tx.MaSach}” (Mã đơn #${tx.MaDonThanhToan} - ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫) đã được gửi. Vui lòng đợi quản trị viên xét duyệt.`,
             reference: tx.MaSach,
         });
 
@@ -659,7 +659,7 @@ class PayosService {
             throw err;
         }
 
-        const tx = await this.GiaoDich.findOne({ OrderCode: numericCode });
+        const tx = await this.GiaoDich.findOne({ MaDonThanhToan: numericCode });
         if (!tx) {
             const err = new Error("Không tìm thấy giao dịch đền bù tương ứng với mã đơn PayOS.");
             err.statusCode = 404;
@@ -680,7 +680,7 @@ class PayosService {
 
     /**
      * Xử lý Webhook tự động từ PayOS khi người dùng hoàn tất chuyển khoản VietQR.
-     * Kiểm tra chữ ký bảo mật -> cập nhật `TrangThaiPayOS = "PAID"`, `TrangThaiDuyet = "ChoDuyet"`
+     * Kiểm tra chữ ký bảo mật -> cập nhật `TrangThaiCongThanhToan = "PAID"`, `TrangThaiDuyet = "ChoDuyet"`
      * và gửi thông báo cho Thủ thư / Admin vào duyệt.
      */
     async handleWebhook(webhookBody) {
@@ -697,20 +697,20 @@ class PayosService {
             return { acknowledged: true };
         }
 
-        const tx = await this.GiaoDich.findOne({ OrderCode: orderCode });
+        const tx = await this.GiaoDich.findOne({ MaDonThanhToan: orderCode });
         if (!tx) {
             return { acknowledged: true };
         }
 
         const isPaid = webhookBody.code === "00" || data.code === "00";
-        if (isPaid && tx.TrangThaiPayOS !== "PAID") {
+        if (isPaid && tx.TrangThaiCongThanhToan !== "PAID") {
             const now = new Date();
             const nextReviewState = tx.TrangThaiDuyet === "DaDuyet" ? "DaDuyet" : "ChoDuyet";
             await this.GiaoDich.updateOne(
                 { _id: tx._id },
                 {
                     $set: {
-                        TrangThaiPayOS: "PAID",
+                        TrangThaiCongThanhToan: "PAID",
                         XacMinhTuDong: true,
                         TrangThaiDuyet: nextReviewState,
                         ThoiGianThanhToan: tx.ThoiGianThanhToan || now,
@@ -724,7 +724,7 @@ class PayosService {
                     { _id: new ObjectId(tx.MaPhieuMuon) },
                     {
                         $set: {
-                            GhiChu: `Đã thanh toán đền bù qua PayOS (#${tx.OrderCode}: ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫) — Chờ quản trị viên duyệt`,
+                            GhiChu: `Đã thanh toán đền bù qua PayOS (#${tx.MaDonThanhToan}: ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫) — Chờ quản trị viên duyệt`,
                             UpdatedAt: now,
                         },
                     }
@@ -734,7 +734,7 @@ class PayosService {
             await this.notifyAllStaffAndAdmins(
                 "DEN_BU_PAYOS_CHO_DUYET",
                 "PayOS xác nhận thanh toán đền bù mất sách",
-                `Hệ thống PayOS đã xác nhận thanh toán ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫ (Mã đơn #${tx.OrderCode}) từ độc giả ${tx.TenDocGia || tx.MaDocGia} cho sách “${tx.TenSach || tx.MaSach}”. Đang chờ duyệt.`,
+                `Hệ thống PayOS đã xác nhận thanh toán ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫ (Mã đơn #${tx.MaDonThanhToan}) từ độc giả ${tx.TenDocGia || tx.MaDocGia} cho sách “${tx.TenSach || tx.MaSach}”. Đang chờ duyệt.`,
                 tx.MaPhieuMuon
             );
         }
@@ -823,7 +823,7 @@ class PayosService {
                 { _id: new ObjectId(tx.MaPhieuMuon) },
                 {
                     $set: {
-                        GhiChu: `Đã hoàn tất đền bù mất sách ${methodText} (Mã #${tx.OrderCode}: ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫ — Đã duyệt bởi ${msnv})`,
+                        GhiChu: `Đã hoàn tất đền bù mất sách ${methodText} (Mã #${tx.MaDonThanhToan}: ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫ — Đã duyệt bởi ${msnv})`,
                         UpdatedAt: now,
                     },
                 }
@@ -844,7 +844,7 @@ class PayosService {
                 from: tx.TrangThaiDuyet,
                 to: "DaDuyet",
                 PhuongThucDenBu: tx.PhuongThucDenBu || "PayOS",
-                OrderCode: tx.OrderCode,
+                MaDonThanhToan: tx.MaDonThanhToan,
                 compensation: tx.SoTien,
             },
         });
@@ -854,7 +854,7 @@ class PayosService {
             recipientType: "docgia",
             type: "DEN_BU_MAT_SACH_DA_DUYET",
             title: isDirect ? "Đã duyệt đền bù mất sách tại quầy" : "Đã duyệt đền bù mất sách qua PayOS",
-            message: `Thư viện đã xác nhận và duyệt khoản đền bù ${methodText} ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫ (Mã #${tx.OrderCode}) cho cuốn “${tx.TenSach || tx.MaSach}”. Cảm ơn bạn đã hoàn tất nghĩa vụ bồi hoàn!`,
+            message: `Thư viện đã xác nhận và duyệt khoản đền bù ${methodText} ${Number(tx.SoTien || 0).toLocaleString("vi-VN")} ₫ (Mã #${tx.MaDonThanhToan}) cho cuốn “${tx.TenSach || tx.MaSach}”. Cảm ơn bạn đã hoàn tất nghĩa vụ bồi hoàn!`,
             reference: tx.MaSach,
         });
 
@@ -916,7 +916,7 @@ class PayosService {
                 { _id: new ObjectId(tx.MaPhieuMuon) },
                 {
                     $set: {
-                        GhiChu: `Yêu cầu đền bù ${methodText} (#${tx.OrderCode}) bị từ chối: ${cleanReason}`,
+                        GhiChu: `Yêu cầu đền bù ${methodText} (#${tx.MaDonThanhToan}) bị từ chối: ${cleanReason}`,
                         UpdatedAt: now,
                     },
                 }
@@ -937,7 +937,7 @@ class PayosService {
                 from: tx.TrangThaiDuyet,
                 to: "TuChoi",
                 PhuongThucDenBu: tx.PhuongThucDenBu || "PayOS",
-                OrderCode: tx.OrderCode,
+                MaDonThanhToan: tx.MaDonThanhToan,
                 compensation: tx.SoTien,
                 reason: cleanReason,
             },
@@ -948,7 +948,7 @@ class PayosService {
             recipientType: "docgia",
             type: "DEN_BU_MAT_SACH_TU_CHOI",
             title: "Yêu cầu đền bù mất sách chưa được duyệt",
-            message: `Yêu cầu đền bù ${methodText} cho cuốn “${tx.TenSach || tx.MaSach}” (Mã #${tx.OrderCode}) bị từ chối. Lý do: ${cleanReason}. Bạn có thể chọn lại phương thức đền bù trong mục Hồ sơ cá nhân.`,
+            message: `Yêu cầu đền bù ${methodText} cho cuốn “${tx.TenSach || tx.MaSach}” (Mã #${tx.MaDonThanhToan}) bị từ chối. Lý do: ${cleanReason}. Bạn có thể chọn lại phương thức đền bù trong mục Hồ sơ cá nhân.`,
             reference: tx.MaSach,
         });
 

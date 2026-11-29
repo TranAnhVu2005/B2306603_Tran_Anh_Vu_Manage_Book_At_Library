@@ -82,7 +82,7 @@ class DocGiaService {
     }
 
     /**
-     * Xóa mềm tài khoản độc giả (`deleted = true`, lưu `DeletedAt`, `DeletedBy`) và thu hồi phiên đăng nhập.
+     * Xóa mềm tài khoản độc giả (`DaXoa = true`, lưu `ThoiGianXoa`, `MaNguoiXoa`) và thu hồi phiên đăng nhập.
      * @param {string} id - ObjectId của độc giả
      */
     async delete(id) {

@@ -22,7 +22,7 @@ const ApiError = require("../api-error");
 
 /**
  * POST /api/nhaxuatban — Tạo nhà xuất bản mới.
- * Đầu vào: req.body = { TENNXB, DiaChi } (đã được allowFields lọc ở route).
+ * Đầu vào: req.body = { TenNXB, DiaChi } (đã được allowFields lọc ở route).
  * Kết quả: 201 Created + bản ghi NXB vừa tạo (MaNXB do service tự sinh).
  * Lỗi nghiệp vụ (thiếu tên, trùng tên...) -> 400 Bad Request.
  */
@@ -74,7 +74,7 @@ exports.findOne = async (req, res, next) => {
 
 /**
  * PUT /api/nhaxuatban/:id — Cập nhật tên / địa chỉ nhà xuất bản.
- * Chỉ TENNXB và DiaChi được sửa; MaNXB là khóa nghiệp vụ, không cho đổi
+ * Chỉ TenNXB và DiaChi được sửa; MaNXB là khóa nghiệp vụ, không cho đổi
  * vì bảng "sach" đang tham chiếu tới MaNXB.
  */
 exports.update = async (req, res, next) => {

@@ -5,9 +5,9 @@
   Vai trò:
   - Phục vụ Thủ thư (`STAFF`) và Quản trị viên (`ADMIN`) quản lý danh mục đối tác xuất bản
     (`/manager/publishers`):
-    + Tra cứu nhanh Nhà xuất bản theo Mã NXB (`MaNXB`), Tên NXB (`TENNXB`) hoặc Địa chỉ (`DiaChi`).
+    + Tra cứu nhanh Nhà xuất bản theo Mã NXB (`MaNXB`), Tên NXB (`TenNXB`) hoặc Địa chỉ (`DiaChi`).
     + Thêm Nhà xuất bản mới (hệ thống Backend tự động sinh mã `MaNXB` chuẩn).
-    + Chỉnh sửa thông tin `TENNXB`, `DiaChi` (giữ cố định `MaNXB` read-only).
+    + Chỉnh sửa thông tin `TenNXB`, `DiaChi` (giữ cố định `MaNXB` read-only).
     + Xóa Nhà xuất bản (Backend sẽ kiểm tra khóa ngoại và chặn xóa nếu đang có đầu sách thuộc NXB đó).
   =========================================================================================
 -->
@@ -85,7 +85,7 @@
             <tr v-for="nxb in filteredPublishers" :key="nxb._id">
               <td class="font-mono-code fw-bold text-dark">{{ nxb.MaNXB }}</td>
               <td>
-                <strong class="text-dark d-block" style="font-size: 0.95rem;">{{ nxb.TENNXB }}</strong>
+                <strong class="text-dark d-block" style="font-size: 0.95rem;">{{ nxb.TenNXB }}</strong>
               </td>
               <td class="text-muted small">{{ nxb.DiaChi || '—' }}</td>
               
@@ -130,7 +130,7 @@
           <!-- Khi thêm mới: thông báo tự động sinh mã -->
           <div class="mb-3">
             <label class="small fw-bold mb-1">Tên Nhà Xuất Bản:</label>
-            <input type="text" class="ath-input" v-model="form.TENNXB" placeholder="VD: NXB Kim Đồng" required />
+            <input type="text" class="ath-input" v-model="form.TenNXB" placeholder="VD: NXB Kim Đồng" required />
           </div>
           <div class="mb-4">
             <label class="small fw-bold mb-1">Địa Chỉ Trụ Sở:</label>
@@ -171,19 +171,19 @@ export default {
       isEditing: false,
       saving: false,
       form: {
-        TENNXB: "",
+        TenNXB: "",
         DiaChi: "",
       }
     };
   },
   computed: {
-    /** Lọc danh sách Nhà xuất bản theo từ khóa tìm kiếm (`MaNXB`, `TENNXB`, `DiaChi`) */
+    /** Lọc danh sách Nhà xuất bản theo từ khóa tìm kiếm (`MaNXB`, `TenNXB`, `DiaChi`) */
     filteredPublishers() {
       if (!this.search.trim()) return this.publishers;
       const q = this.search.toLowerCase();
       return this.publishers.filter(p => 
         p.MaNXB.toLowerCase().includes(q) ||
-        p.TENNXB.toLowerCase().includes(q) ||
+        p.TenNXB.toLowerCase().includes(q) ||
         (p.DiaChi && p.DiaChi.toLowerCase().includes(q))
       );
     }
@@ -229,7 +229,7 @@ export default {
     openCreateModal() {
       this.isEditing = false;
       this.form = {
-        TENNXB: "",
+        TenNXB: "",
         DiaChi: "",
       };
       this.showModal = true;
@@ -245,7 +245,7 @@ export default {
       this.saving = true;
       try {
         const payload = {
-          TENNXB: String(this.form.TENNXB || "").trim(),
+          TenNXB: String(this.form.TenNXB || "").trim(),
           DiaChi: String(this.form.DiaChi || "").trim(),
         };
 
@@ -267,7 +267,7 @@ export default {
     },
     /** Xóa Nhà xuất bản (`DELETE /api/nhaxuatban/:id`) */
     async handleDelete(nxb) {
-      if (!confirm(`Xác nhận xóa NXB '${nxb.TENNXB}' (${nxb.MaNXB})?`)) return;
+      if (!confirm(`Xác nhận xóa NXB '${nxb.TenNXB}' (${nxb.MaNXB})?`)) return;
       try {
         await nxbService.delete(nxb._id || nxb.MaNXB);
         this.$refs.toast.show("Đã xóa Nhà xuất bản.");

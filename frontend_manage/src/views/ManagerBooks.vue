@@ -7,7 +7,7 @@
     + Tra cứu, lọc nhanh đầu sách theo từ khóa (Tên sách, Tác giả, Mã sách, Mã NXB) và theo Thể loại (`MaTheLoai`).
     + Điều chỉnh nhanh số lượng tồn kho `SoQuyen` (+/- 1 cuốn) ngay trên bảng.
     + Thêm đầu sách mới hoặc chỉnh sửa thông tin sách kèm tải tệp ảnh bìa lên Cloudinary qua `FormData`.
-    + Xóa mềm đầu sách (`DELETE /api/sach/:id` -> đánh dấu `deleted = true`, ẩn khỏi danh mục mượn).
+    + Xóa mềm đầu sách (`DELETE /api/sach/:id` -> đánh dấu `DaXoa = true`, ẩn khỏi danh mục mượn).
     + Riêng Quản trị viên (`ADMIN`) có nút chuyển sang chế độ xem "Sách đã xóa mềm" (`includeDeleted: "true"`)
       và khôi phục sách đã xóa mềm trở lại danh mục hoạt động (`restoreBook`).
   =========================================================================================
@@ -121,7 +121,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="book in filteredBooks" :key="book._id" :class="{ 'manager-book-deleted-row': book.deleted }">
+              <tr v-for="book in filteredBooks" :key="book._id" :class="{ 'manager-book-DaXoa-row': book.DaXoa }">
                 <td style="width: 50px;">
                   <div class="manager-book-thumbnail ath-book-spine">
                     <span class="manager-book-thumbnail-fallback" aria-hidden="true">
@@ -139,7 +139,7 @@
                 <td>
                   <strong class="font-serif-headline text-dark d-block" style="font-size: 0.95rem;">{{ book.TenSach
                     }}</strong>
-                  <span v-if="book.deleted" class="badge bg-secondary-subtle text-secondary-emphasis">Đã xóa mềm · {{ formatDate(book.DeletedAt) }}</span>
+                  <span v-if="book.DaXoa" class="badge bg-secondary-subtle text-secondary-emphasis">Đã xóa mềm · {{ formatDate(book.ThoiGianXoa) }}</span>
                   <small class="text-muted fst-italic">{{ book.TacGia }}</small>
                 </td>
                 <td>
@@ -161,7 +161,7 @@
                   </div>
                 </td>
                 <td>
-                  <span v-if="book.deleted" class="text-muted small">Đã ẩn khỏi mượn/tra cứu</span>
+                  <span v-if="book.DaXoa" class="text-muted small">Đã ẩn khỏi mượn/tra cứu</span>
                   <div v-else class="d-flex align-items-center">
                     <button class="ath-action-btn py-0 px-2 me-1" :disabled="book.SoQuyen <= 0"
                       @click="quickAdjustStock(book, -1)" title="Bớt 1 cuốn">
@@ -179,10 +179,10 @@
                 </td>
                 <td class="text-end manager-actions-cell">
                   <div class="d-flex align-items-center justify-content-end gap-1 flex-nowrap">
-                    <button v-if="book.deleted && isAdmin" class="ath-action-btn px-2" @click="restoreBook(book)" title="Khôi phục sách">
+                    <button v-if="book.DaXoa && isAdmin" class="ath-action-btn px-2" @click="restoreBook(book)" title="Khôi phục sách">
                       <i class="fas fa-rotate-left" aria-hidden="true"></i> Khôi phục
                     </button>
-                    <template v-else-if="!book.deleted">
+                    <template v-else-if="!book.DaXoa">
                     <button class="ath-action-btn px-2" @click="openEditModal(book)" title="Chỉnh sửa">
                       <svg class="ui-icon text-secondary" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M12 20h9" />
@@ -242,7 +242,7 @@
                 <label class="small fw-bold mb-1">Nhà xuất bản:</label>
                 <select class="ath-input" v-model="form.MaNXB" required>
                   <option v-for="nxb in publishers" :key="nxb.MaNXB" :value="nxb.MaNXB">
-                    {{ nxb.TENNXB }} ({{ nxb.MaNXB }})
+                    {{ nxb.TenNXB }} ({{ nxb.MaNXB }})
                   </option>
                 </select>
               </div>
@@ -344,7 +344,7 @@ export default {
     isAdmin() { return authService.isAdmin(); },
     /** Tính tổng số lượng quyển sách đang hoạt động trong kho */
     totalQuantity() {
-      return this.books.filter((book) => !book.deleted).reduce((acc, book) => acc + (book.SoQuyen || 0), 0);
+      return this.books.filter((book) => !book.DaXoa).reduce((acc, book) => acc + (book.SoQuyen || 0), 0);
     },
     /** Lọc danh sách đầu sách theo thể loại và từ khóa tìm kiếm */
     filteredBooks() {
@@ -416,7 +416,7 @@ export default {
       if (!val) return "0 ₫";
       return Number(val).toLocaleString("vi-VN") + " ₫";
     },
-    /** Định dạng ngày xóa mềm `DeletedAt` */
+    /** Định dạng ngày xóa mềm `ThoiGianXoa` */
     formatDate(value) {
       return value ? new Intl.DateTimeFormat("vi-VN", { dateStyle: "short" }).format(new Date(value)) : "";
     },
@@ -436,10 +436,10 @@ export default {
         this.$refs.toast.show(err.response?.data?.message || "Không thể khôi phục sách.", "error");
       }
     },
-    /** Ánh xạ mã NXB (`MaNXB`) sang tên hiển thị (`TENNXB`) */
+    /** Ánh xạ mã NXB (`MaNXB`) sang tên hiển thị (`TenNXB`) */
     getPublisherName(maNxb) {
       const p = this.publishers.find(item => item.MaNXB === maNxb);
-      return p ? p.TENNXB : (maNxb || "—");
+      return p ? p.TenNXB : (maNxb || "—");
     },
     /** Ánh xạ mã thể loại (`MaTheLoai`) sang tên thể loại (`TenTheLoai`) */
     getGenreName(code) {

@@ -47,7 +47,7 @@ exports.create = async (req, res, next) => {
         if (req.file) {
             uploadedAvatar = await CloudinaryService.uploadImage(req.file, "library/avatars");
             req.body.AnhDaiDien = uploadedAvatar.secureUrl;
-            req.body.AnhDaiDienPublicId = uploadedAvatar.publicId;
+            req.body.MaAnhCloudinary = uploadedAvatar.publicId;
         }
         const result = await service.create(req.body);
         await new ThongBaoService(MongoDB.client).createSafely({
@@ -129,15 +129,15 @@ exports.update = async (req, res, next) => {
         if (req.file) {
             uploadedAvatar = await CloudinaryService.uploadImage(req.file, "library/avatars");
             req.body.AnhDaiDien = uploadedAvatar.secureUrl;
-            req.body.AnhDaiDienPublicId = uploadedAvatar.publicId;
+            req.body.MaAnhCloudinary = uploadedAvatar.publicId;
         }
         const result = await service.update(req.params.id, req.body);
         if (!result) {
             if (uploadedAvatar) await deleteAvatarIfUnreferenced(uploadedAvatar.publicId);
             return next(new ApiError(404, "Không tìm thấy nhân viên để cập nhật."));
         }
-        if (previousAvatar?.AnhDaiDienPublicId) {
-            await deleteAvatarIfUnreferenced(previousAvatar.AnhDaiDienPublicId);
+        if (previousAvatar?.MaAnhCloudinary) {
+            await deleteAvatarIfUnreferenced(previousAvatar.MaAnhCloudinary);
         }
         return res.json({
             message: "Cập nhật thông tin nhân viên thành công.",
@@ -151,7 +151,7 @@ exports.update = async (req, res, next) => {
 
 /**
  * Xử lý DELETE `/api/nhanvien/:id` — Quản trị viên xóa mềm (`soft delete`) tài khoản nhân viên.
- * - Nghiệp vụ: Đánh dấu `deleted: true`, tăng `PhienBanToken` để thu hồi ngay phiên JWT của nhân viên đó,
+ * - Nghiệp vụ: Đánh dấu `DaXoa: true`, tăng `PhienBanToken` để thu hồi ngay phiên JWT của nhân viên đó,
  *   và ghi nhật ký kiểm toán `STAFF_SOFT_DELETED`.
  */
 // Xóa hồ sơ nhân viên - Completed

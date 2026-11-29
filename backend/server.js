@@ -33,16 +33,16 @@ async function startServer() {
         const db = MongoDB.client.db();
         /**
          * Thiết lập các chỉ mục (Indexes) bảo mật và ràng buộc duy nhất (Unique Constraints):
-         * 1. `jwt_revocations.expiresAt`: TTL Index (`expireAfterSeconds: 0`) giúp MongoDB tự động xóa
+         * 1. `phienbithuhoi.ThoiGianHetHan`: TTL Index (`expireAfterSeconds: 0`) giúp MongoDB tự động xóa
          *    các bản ghi token đã bị thu hồi ngay khi thời점 hết hạn gốc của JWT đi qua.
-         * 2. `docgia.GoogleId`: Unique + Sparse Index đảm bảo mỗi tài khoản Google chỉ liên kết với
-         *    tối đa 1 hồ sơ độc giả, đồng thời bỏ qua các độc giả đăng ký bằng số điện thoại chưa có GoogleId.
+         * 2. `docgia.MaTaiKhoanGoogle`: Unique + Sparse Index đảm bảo mỗi tài khoản Google chỉ liên kết với
+         *    tối đa 1 hồ sơ độc giả, đồng thời bỏ qua các độc giả đăng ký bằng số điện thoại chưa có mã Google.
          * 3. `nhanvien.MaYeuCauDangKy`: Unique + Sparse Index chống tạo trùng tài khoản nhân viên từ cùng 1 đơn đăng ký.
          * 4. `yeucaunhanvien(SoDienThoai, TrangThai)`: Ngăn một số điện thoại gửi nhiều yêu cầu đăng ký nhân viên cùng trạng thái.
          */
         await Promise.all([
-            db.collection("jwt_revocations").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-            db.collection("docgia").createIndex({ GoogleId: 1 }, { unique: true, sparse: true, name: "uq_docgia_google_id" }),
+            db.collection("phienbithuhoi").createIndex({ ThoiGianHetHan: 1 }, { expireAfterSeconds: 0 }),
+            db.collection("docgia").createIndex({ MaTaiKhoanGoogle: 1 }, { unique: true, sparse: true, name: "uq_docgia_google_id" }),
             db.collection("nhanvien").createIndex({ MaYeuCauDangKy: 1 }, { unique: true, sparse: true, name: "uq_nhanvien_yeucau_dangky" }),
             db.collection("yeucaunhanvien").createIndex({ SoDienThoai: 1, TrangThai: 1 }, { unique: true, name: "uq_yeucaunv_phone_status" }),
         ]);
@@ -68,10 +68,10 @@ async function startServer() {
             notifications.createIndex({ LoaiNguoiNhan: 1, MaNguoiNhan: 1, DaDoc: 1 }),
         ]);
 
-        // Tạo index cho collection Giao dịch bồi thường PayOS (`giaodichboithuong`) đảm bảo mã đơn `OrderCode` là duy nhất
+        // Tạo index cho collection Giao dịch bồi thường PayOS (`giaodichboithuong`) đảm bảo mã đơn `MaDonThanhToan` là duy nhất
         const payosTransactions = db.collection("giaodichboithuong");
         await Promise.all([
-            payosTransactions.createIndex({ OrderCode: 1 }, { unique: true }),
+            payosTransactions.createIndex({ MaDonThanhToan: 1 }, { unique: true }),
             payosTransactions.createIndex({ MaPhieuMuon: 1, ThoiGianTao: -1 }),
             payosTransactions.createIndex({ MaDocGia: 1, ThoiGianTao: -1 }),
             payosTransactions.createIndex({ TrangThaiDuyet: 1, ThoiGianTao: -1 }),

@@ -24,11 +24,17 @@ Hai cổng frontend độc lập gọi chung API. Frontend không kết nối tr
    ```
 
    Điền các secret local cần thiết như `JWT_SECRET`, Google Client ID và Cloudinary credentials. Sao chép các biến Cloudinary từ `backend/.env.example`, dùng API Secret đã xoay vòng. `backend/.env` đã nằm trong `.gitignore`.
-3. Tạo `frontend_user/.env.local` từ `.env.example`: để `VITE_API_URL=http://localhost:3000`, `VITE_MANAGE_APP_URL=http://localhost:3002`; điền `VITE_GOOGLE_CLIENT_ID` nếu cần đăng nhập Google.
-4. Tạo `frontend_manage/.env.local` từ `.env.example`: để `VITE_API_URL=http://localhost:3000` và `VITE_USER_APP_URL=http://localhost:3001`.
-5. Chạy backend trong `backend/` bằng `npm run dev`; chạy từng frontend bằng `npm run dev` trong thư mục tương ứng.
+2. Tạo `frontend_user/.env.local` từ `.env.example`: để `VITE_API_URL=http://localhost:3000`, `VITE_MANAGE_APP_URL=http://localhost:3002`; điền `VITE_GOOGLE_CLIENT_ID` nếu cần đăng nhập Google.
+3. Tạo `frontend_manage/.env.local` từ `.env.example`: để `VITE_API_URL=http://localhost:3000` và `VITE_USER_APP_URL=http://localhost:3001`.
+4. Chạy backend trong `backend/` bằng `npm run dev`; chạy từng frontend bằng `npm run dev` trong thư mục tương ứng.
 
 Backend bắt buộc nhận `MONGODB_URI`, xác thực scheme/hostname đúng Atlas cluster đã cấu hình, và luôn chọn database `quanlymuonsach` bất kể URI có database path hay không. Không có fallback sang MongoDB local. Local và production vì vậy dùng chung dữ liệu; không chạy seed, migration có ghi dữ liệu hoặc test fixture trên database này nếu chưa chủ đích.
+
+### Chuẩn hóa schema MongoDB
+
+Schema hiện hành dùng tên collection/trường tiếng Việt không dấu theo camel case; các ngoại lệ là `_id`, `CreatedAt`, `UpdatedAt` và tên thuộc tính bắt buộc của dịch vụ ngoài. Ví dụ: collection thu hồi phiên là `phienbithuhoi`, xóa mềm dùng `DaXoa`/`ThoiGianXoa`/`MaNguoiXoa`, và nhà xuất bản dùng `TenNXB`. Chi tiết đầy đủ nằm trong [docs/02_DATABASE.md](docs/02_DATABASE.md).
+
+Khi nâng cấp một database còn schema cũ, chạy `npm run migrate:db-vietnamese` trong `backend/` trước để xem trước thay đổi. Chỉ sau khi xác nhận đúng cluster/database và kết quả dự kiến mới chạy `npm run migrate:db-vietnamese -- --apply`; sao lưu database trước khi áp dụng. Sau đó triển khai backend và cả hai frontend cùng phiên bản để API và client cùng sử dụng tên trường mới. Không chạy lệnh `--apply` nếu chưa xác minh `MONGODB_URI`; migration mặc định không ghi dữ liệu.
 
 ## Render: backend và MongoDB Atlas
 
@@ -50,7 +56,7 @@ Backend bắt buộc nhận `MONGODB_URI`, xác thực scheme/hostname đúng At
    | `CLOUDINARY_UPLOAD_PRESET` | `manage_book_at_library` (upload preset Signed) |
 
    Render tự cấp `PORT`; không cần cố định cổng production. Server bind `0.0.0.0` và đọc `PORT`. Mọi môi trường chỉ nhận URI `mongodb+srv` thuộc cluster `quanlymuonsach.csiixui.mongodb.net` và luôn chọn database `quanlymuonsach`; thiếu URI hoặc sai cluster thì backend dừng do cấu hình không hợp lệ.
-3. Trong Atlas tạo database user riêng cho ứng dụng và đưa địa chỉ egress của Render vào Network Access. Chỉ mở `0.0.0.0/0` khi chấp nhận rủi ro và không có phương án giới hạn IP/network phù hợp; không dùng quyền database admin cho ứng dụng.
+2. Trong Atlas tạo database user riêng cho ứng dụng và đưa địa chỉ egress của Render vào Network Access. Chỉ mở `0.0.0.0/0` khi chấp nhận rủi ro và không có phương án giới hạn IP/network phù hợp; không dùng quyền database admin cho ứng dụng.
 4. Sau deploy, mở `https://<render-service>/api/health`. Kết quả phải là JSON `status: OK`. Log backend chỉ in tên database, không in URI/credential.
 
 ## Vercel: hai frontend độc lập
@@ -81,7 +87,7 @@ Trong Google Cloud Console, thêm domain cổng độc giả vào Authorized Jav
 
 - Mở `/api/health` trên Render và xác nhận service kết nối MongoDB Atlas qua log thành công; log không chứa URI.
 - Mở catalog trên hai domain Vercel; xác nhận request `/api/...` đi tới Render, ảnh bìa và avatar `/uploads/...` tải được.
-- Tải ảnh bìa, avatar độc giả và avatar nhân viên lên qua API; xác nhận MongoDB lưu URL HTTPS Cloudinary và ảnh được phân phối từ Cloudinary. Response không được lộ `*PublicId`, API Key hay API Secret. Ảnh `/uploads/...` cũ vẫn được backend phục vụ trong giai đoạn chuyển đổi.
+- Tải ảnh bìa, avatar độc giả và avatar nhân viên lên qua API; xác nhận MongoDB lưu URL HTTPS Cloudinary và ảnh được phân phối từ Cloudinary. Metadata định danh Cloudinary lưu nội bộ bằng `MaAnhCloudinary`; response không được lộ metadata này, API Key hay API Secret. Ảnh `/uploads/...` cũ vẫn được backend phục vụ trong giai đoạn chuyển đổi.
 - Thử đăng nhập Google ở cổng độc giả, đăng nhập STAFF/ADMIN ở cổng quản lý và kiểm tra CORS trong DevTools.
 - Kiểm tra tải trực tiếp một route con sau khi refresh; Vercel rewrite trả SPA `index.html`.
 - Chỉ chạy seed hoặc migration có ghi dữ liệu khi đã xác nhận rõ biến `MONGODB_URI` đang trỏ đúng môi trường; không chạy test fixture lên Atlas production.

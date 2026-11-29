@@ -214,11 +214,11 @@ export default {
       if (path.startsWith("/uploads/")) return `${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}${path}`;
       return this.defaultCover;
     },
-    /** Tra cứu tên Nhà xuất bản (`TENNXB`) từ mã `book.MaNXB`. */
+    /** Tra cứu tên Nhà xuất bản (`TenNXB`) từ mã `book.MaNXB`. */
     publisherName() {
       if (!this.book || !this.book.MaNXB) return "—";
       const p = this.publishers.find(n => n.MaNXB === this.book.MaNXB);
-      return p ? p.TENNXB : this.book.MaNXB;
+      return p ? p.TenNXB : this.book.MaNXB;
     },
     /** Tra cứu tên Thể loại (`TenTheLoai`) từ mã `book.MaTheLoai`. */
     genreName() {
