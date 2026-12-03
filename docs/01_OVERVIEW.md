@@ -65,6 +65,8 @@ Hai frontend Vue/Vite được build và triển khai độc lập trên Vercel,
 
 ## 3. Kiến Trúc Kỹ Thuật (MEVN Stack)
 
+Sơ đồ kiến trúc hiện hành: [PNG dùng trong báo cáo](so-do-kien-truc-he-thong.png) · [SVG có thể phóng to/chỉnh sửa](so-do-kien-truc-he-thong.svg). Sơ đồ thể hiện hai frontend triển khai độc lập trên Vercel, Backend API trên Render, MongoDB Atlas với 11 collection và các tích hợp Google Identity Services, Cloudinary, PayOS, Gemini.
+
 - **Backend**: Node.js v22+, Express.js (v5), MongoDB Native Driver v6+, BcryptJS, Dotenv.
 - **Frontend**: Hai ứng dụng Vue 3/Vite riêng, cùng gọi Backend API:
   - `frontend_user/`: cổng Độc giả (`USER`), là thư mục đổi tên từ frontend cũ; chỉ chứa luồng và giao diện dành cho độc giả.
