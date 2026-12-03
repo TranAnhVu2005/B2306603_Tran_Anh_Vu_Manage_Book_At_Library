@@ -175,8 +175,10 @@
               </label>
               <label class="profile-form-field profile-form-field-wide">
                 <span>Số điện thoại</span>
-                <input v-model.trim="profileForm.SoDienThoai" class="ath-input" type="tel" autocomplete="tel"
-                  maxlength="20" />
+                <input v-model.trim="profileForm.SoDienThoai" class="ath-input" type="tel" inputmode="numeric" autocomplete="tel"
+                  pattern="0[35789][0-9]{8}"
+                  title="Số điện thoại Việt Nam gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09"
+                  maxlength="10" required />
               </label>
               <label class="profile-form-field profile-form-field-wide">
                 <span>Địa chỉ</span>
@@ -205,6 +207,7 @@ import ToastNotification from "../components/ToastNotification.vue";
 import authService from "../services/auth.service";
 import nhanVienService from "../services/nhanvien.service";
 import { prepareImageUpload } from "../utils/image-upload.util";
+import { validatePhone } from "../utils/validation.util";
 
 export default {
   name: "ProfileView",
@@ -384,6 +387,11 @@ export default {
      * và đồng bộ lại thông tin user vào `localStorage` qua `authService.setUser()`.
      */
     async saveProfile() {
+      const phoneError = validatePhone(this.profileForm.SoDienThoai);
+      if (phoneError) {
+        this.$refs.toast?.show(phoneError, "error");
+        return;
+      }
       this.savingProfile = true;
       try {
         const profile = this.staffInfo;

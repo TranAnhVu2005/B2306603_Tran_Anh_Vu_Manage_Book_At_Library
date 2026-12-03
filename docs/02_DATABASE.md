@@ -37,8 +37,8 @@ Lưu thông tin cá nhân, thông tin đăng nhập và tình trạng thẻ thư
 | `NgaySinh` | Date hoặc null | Không | Không | Ngày sinh; lưu BSON Date tại 00:00 UTC, có thể null nếu chưa cung cấp. |
 | `Phai` | Number | Không | Không | Giới tính: `1` Nam, `0` Nữ, `2` Khác. |
 | `DiaChi` | String | Không | Không | Địa chỉ độc giả. |
-| `DienThoai` | String | Không; duy nhất nếu có | Không | Số điện thoại đăng nhập/liên hệ; bắt buộc với tài khoản đăng ký bằng điện thoại, có thể chưa có với tài khoản Google-only. Không dùng `MaDocGia` làm thông tin đăng nhập. |
-| `MatKhau` | String | Không | Không | Mật khẩu được băm bằng Bcrypt; không trả về API. Có thể chưa có với tài khoản Google-only. |
+| `DienThoai` | String | Không; duy nhất nếu có | Không | Số điện thoại đăng nhập/liên hệ chuẩn Việt Nam 10 chữ số (`/^0[35789][0-9]{8}$/`); bắt buộc với tài khoản đăng ký bằng điện thoại, có thể chưa có với tài khoản Google-only. Không dùng `MaDocGia` làm thông tin đăng nhập. |
+| `MatKhau` | String | Không | Không | Mật khẩu được băm bằng Bcrypt; không trả về API (khi đăng ký mới yêu cầu 8–128 ký tự, gồm chữ cái, chữ số và ít nhất 1 ký tự đặc biệt). Có thể chưa có với tài khoản Google-only. |
 | `VaiTro` | String | Không | Không | Vai trò của hồ sơ độc giả; giá trị chuẩn là `USER`. |
 | `SoLanViPham` | Number | Không | Không | Bộ đếm vi phạm hiện tại; được đặt lại khi Admin gỡ khỏi danh sách đen. |
 | `TrangThaiThe` | String | Không | Không | Trạng thái `HoatDong`, `Khoa` hoặc `DanhSachDen`. |
@@ -62,9 +62,9 @@ Lưu tài khoản nhân viên thư viện và quản trị viên.
 | `_id` | ObjectId | Có | Không | Định danh nội bộ do MongoDB tạo. |
 | `MSNV` | String | Không; duy nhất | Không | Mã nghiệp vụ nhân viên, ví dụ `NV-0001`; dùng trong hồ sơ và tham chiếu phiếu mượn. |
 | `HoTenNV` | String | Không | Không | Họ tên nhân viên. |
-| `MatKhau` | String | Không | Không | Mật khẩu đăng nhập đã băm bằng Bcrypt; không trả về API. |
+| `MatKhau` | String | Không | Không | Mật khẩu đăng nhập đã băm bằng Bcrypt; không trả về API (khi tạo mới yêu cầu 8–128 ký tự, gồm chữ cái, chữ số và ít nhất 1 ký tự đặc biệt). |
 | `ChucVu` | String | Không | Không | Chức vụ `STAFF` hoặc `ADMIN`. |
-| `SoDienThoai` | String | Không; duy nhất | Không | Số điện thoại đăng nhập của nhân viên. |
+| `SoDienThoai` | String | Không; duy nhất | Không | Số điện thoại đăng nhập của nhân viên chuẩn Việt Nam 10 chữ số (`/^0[35789][0-9]{8}$/`). |
 | `DiaChi` | String | Không | Không | Địa chỉ liên hệ. |
 | `AnhDaiDien` | String | Không | Không | URL HTTPS Cloudinary của ảnh đại diện mới; giữ được URL ảnh cũ khi còn sử dụng. |
 | `MaAnhCloudinary` | String | Không | Không | Định danh nội bộ Cloudinary để thay/xóa ảnh cũ; không trả qua API. |
@@ -160,9 +160,9 @@ Lưu hồ sơ ứng tuyển trước khi tài khoản được tạo trong `nhan
 |---|---|---|---|---|
 | `_id` | ObjectId | Có | Không | Định danh nội bộ của hồ sơ. |
 | `HoTenNV` | String | Không | Không | Họ tên người đăng ký. |
-| `SoDienThoai` | String | Không | Không | Số điện thoại đăng ký. |
+| `SoDienThoai` | String | Không | Không | Số điện thoại đăng ký chuẩn Việt Nam 10 chữ số (`/^0[35789][0-9]{8}$/`). |
 | `DiaChi` | String | Không | Không | Địa chỉ người đăng ký. |
-| `MatKhau` | String | Không | Không | Mật khẩu đã băm; không trả về API và được gỡ sau khi duyệt. |
+| `MatKhau` | String | Không | Không | Mật khẩu đã băm (khi nộp hồ sơ yêu cầu 8–128 ký tự, gồm chữ cái, chữ số và ít nhất 1 ký tự đặc biệt); không trả về API và được gỡ sau khi duyệt. |
 | `TrangThai` | String | Không | Không | `ChoDuyet`, `DangDuyet`, `DaDuyet` hoặc `TuChoi`. |
 | `ThoiGianGui` | Date | Không | Không | Thời điểm gửi hồ sơ. |
 | `ThoiGianXuLy` | Date hoặc null | Không | Không | Thời điểm xử lý hồ sơ. |

@@ -96,6 +96,10 @@ stateDiagram-v2
 - Khi email Google khớp duy nhất với một hồ sơ độc giả chưa liên kết, gắn `MaTaiKhoanGoogle`; nếu email/Google ID xung đột hoặc hồ sơ đã xóa mềm thì từ chối, không tạo hồ sơ trùng. Hồ sơ Google-only có thể bổ sung số điện thoại sau trong trang cá nhân.
 - Tài khoản có trạng thái `Khoa` không được tạo phiên mới bằng bất kỳ phương thức nào: đăng nhập số điện thoại/mật khẩu hoặc Google đều bị từ chối sau khi xác thực danh tính. Với đăng nhập mật khẩu, chỉ thông tin đúng mới nhận thông báo tài khoản bị khóa; thông tin sai vẫn trả lỗi chung để tránh tiết lộ trạng thái. `DanhSachDen` là chế tài mượn sách riêng, không phải trạng thái khóa đăng nhập.
 
+### Ràng buộc định dạng Số điện thoại & Mật khẩu khi đăng ký / cập nhật hồ sơ
+- **Số điện thoại**: Bắt buộc đúng định dạng Việt Nam gồm 10 chữ số bắt đầu bằng `03`, `05`, `07`, `08` hoặc `09` (`/^0[35789][0-9]{8}$/`). Áp dụng khi đăng ký tài khoản độc giả, nộp hồ sơ ứng tuyển nhân viên, Admin tạo nhân viên và khi độc giả/nhân viên tự cập nhật hồ sơ cá nhân. Ngoại lệ: tài khoản độc giả Google-only chưa có số điện thoại vẫn được phép cập nhật các trường hồ sơ khác khi để trống `DienThoai`.
+- **Mật khẩu**: Khi đăng ký hoặc tạo tài khoản mới (`docgia`, `nhanvien`, `yeucaunhanvien`), bắt buộc độ dài 8–128 ký tự, có ít nhất 1 chữ cái, 1 chữ số và 1 ký tự đặc biệt. Luồng đăng nhập vẫn giữ tương thích cho các tài khoản đã tồn tại từ trước.
+
 Hệ thống thiết lập 3 vai trò người dùng phân cấp rõ ràng:
 1. **Độc giả (`USER`)**:
    - Tra cứu, tìm kiếm, lọc sách và nhà xuất bản.

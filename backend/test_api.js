@@ -167,7 +167,7 @@ async function runTests() {
             HoTenNV: "Nhân viên kiểm thử",
             ChucVu: "STAFF",
             SoDienThoai: `09${String(Date.now()).slice(-8)}`,
-            MatKhau: "staff_test_password"
+            MatKhau: "Staff@1234"
         });
         temporaryStaffId = String(staff._id);
         testStaffObjectIds.push(temporaryStaffId);
@@ -175,7 +175,7 @@ async function runTests() {
         testStaffCodes.push(staff.MSNV);
         temporaryStaffPhone = staff.SoDienThoai;
 
-        const res = await request("POST", "/api/auth/login", { phone: temporaryStaffPhone, password: "staff_test_password" });
+        const res = await request("POST", "/api/auth/login", { phone: temporaryStaffPhone, password: "Staff@1234" });
         temporaryStaffToken = res.data.token;
         if (
             res.status !== 200 ||
@@ -185,7 +185,7 @@ async function runTests() {
         ) {
             throw new Error(`Kỳ vọng HTTP 200, ChucVu và JWT role phải là STAFF, nhận status=${res.status}`);
         }
-        const codeLogin = await request("POST", "/api/auth/login", { phone: temporaryStaffCode, password: "staff_test_password" });
+        const codeLogin = await request("POST", "/api/auth/login", { phone: temporaryStaffCode, password: "Staff@1234" });
         if (codeLogin.status !== 401) throw new Error("Đăng nhập nhân viên bằng mã MSNV vẫn được chấp nhận.");
     });
 
@@ -205,7 +205,7 @@ async function runTests() {
             NgaySinh: "2000-01-01",
             Phai: 1,
             DienThoai: `09${String(Date.now()).slice(-8)}`,
-            MatKhau: "reader_test_password"
+            MatKhau: "Reader@1234"
         });
         // Dùng mã chưa từng xuất hiện ở hồ sơ hoặc phiếu mượn nếu bộ sinh tuần tự
         // đụng mã cũ; tránh test trùng cả với phiếu mượn mồ côi từ lượt chạy trước.
@@ -229,7 +229,7 @@ async function runTests() {
 
         const res = await request("POST", "/api/auth/login", {
             phone: reader.DienThoai,
-            password: "reader_test_password"
+            password: "Reader@1234"
         });
         if (
             res.status !== 200 ||
@@ -243,7 +243,7 @@ async function runTests() {
         temporaryReaderToken = res.data.token;
         const readerCodeLogin = await request("POST", "/api/auth/login", {
             phone: temporaryReaderId,
-            password: "reader_test_password",
+            password: "Reader@1234",
         });
         if (readerCodeLogin.status !== 401) throw new Error("Mã độc giả không được chấp nhận làm thông tin đăng nhập.");
     });
@@ -291,7 +291,7 @@ async function runTests() {
             NgaySinh: "2000-01-01",
             Phai: 1,
             DienThoai: `09${String(Date.now() + 5000).slice(-8)}`,
-            MatKhau: "reader_test_password",
+            MatKhau: "Reader@1234",
             TrangThaiThe: "Blacklist"
         });
         if (res.status !== 400) {
@@ -332,7 +332,7 @@ async function runTests() {
                 VaiTro: "ADMIN",
                 SoLanViPham: 99,
                 TrangThaiThe: "DanhSachDen",
-                MatKhau: "attacker_password"
+                MatKhau: "Attacker@123"
             },
             { Authorization: `Bearer ${temporaryReaderToken}` }
         );
@@ -361,11 +361,11 @@ async function runTests() {
 
         const oldPasswordLogin = await request("POST", "/api/auth/login", {
             phone: temporaryReaderPhone,
-            password: "reader_test_password"
+            password: "Reader@1234"
         });
         const injectedPasswordLogin = await request("POST", "/api/auth/login", {
             phone: temporaryReaderPhone,
-            password: "attacker_password"
+            password: "Attacker@123"
         });
         if (oldPasswordLogin.status !== 200 || injectedPasswordLogin.status !== 401) {
             throw new Error("Thông tin mật khẩu bị thay đổi ngoài ý muốn khi cập nhật hồ sơ.");
@@ -418,7 +418,7 @@ async function runTests() {
             HoTenNV: "Quản trị kiểm thử",
             ChucVu: "ADMIN",
             SoDienThoai: `08${String(Date.now() + 1000).slice(-8)}`,
-            MatKhau: "admin_test_password"
+            MatKhau: "Admin@1234"
         });
         temporaryAdminId = admin.MSNV;
         testStaffObjectIds.push(String(admin._id));
@@ -427,7 +427,7 @@ async function runTests() {
 
         const login = await request("POST", "/api/auth/login", {
             phone: temporaryAdminPhone,
-            password: "admin_test_password"
+            password: "Admin@1234"
         });
         const adminToken = login.data?.token;
         const adminObjectId = login.data?.data?._id;
@@ -437,10 +437,10 @@ async function runTests() {
         temporaryAdminToken = adminToken;
 
         const missingStaffPhone = await request("POST", "/api/nhanvien", {
-            HoTenNV: "Thiếu điện thoại", ChucVu: "STAFF", MatKhau: "test_password",
+            HoTenNV: "Thiếu điện thoại", ChucVu: "STAFF", MatKhau: "TestPass@123",
         }, { Authorization: `Bearer ${temporaryAdminToken}` });
         const duplicateStaffPhone = await request("POST", "/api/nhanvien", {
-            HoTenNV: "Trùng điện thoại", ChucVu: "STAFF", SoDienThoai: temporaryStaffPhone, MatKhau: "test_password",
+            HoTenNV: "Trùng điện thoại", ChucVu: "STAFF", SoDienThoai: temporaryStaffPhone, MatKhau: "TestPass@123",
         }, { Authorization: `Bearer ${temporaryAdminToken}` });
         if (missingStaffPhone.status !== 400 || duplicateStaffPhone.status !== 400) {
             throw new Error(`Kỳ vọng từ chối thiếu/trùng số điện thoại nhân viên, nhận ${missingStaffPhone.status}/${duplicateStaffPhone.status}`);
@@ -450,7 +450,7 @@ async function runTests() {
             HoTenNV: "Nhân viên nhận thông báo",
             ChucVu: "STAFF",
             SoDienThoai: `07${String(Date.now() + 2000).slice(-8)}`,
-            MatKhau: "notification_staff_password",
+            MatKhau: "NotifyStaff@123",
         }, { Authorization: `Bearer ${temporaryAdminToken}` });
         if (createdStaff.status !== 201 || !createdStaff.data.data?._id) {
             throw new Error(`Admin không tạo được nhân viên kiểm thử, nhận status=${createdStaff.status}`);
@@ -498,7 +498,7 @@ async function runTests() {
                 SoDienThoai: temporaryAdminPhone,
                 DiaChi: "Cần Thơ",
                 ChucVu: "STAFF",
-                MatKhau: "attacker_password"
+                MatKhau: "Attacker@123"
             },
             { Authorization: `Bearer ${adminToken}` }
         );
@@ -527,11 +527,11 @@ async function runTests() {
 
         const originalPasswordLogin = await request("POST", "/api/auth/login", {
             phone: temporaryAdminPhone,
-            password: "admin_test_password"
+            password: "Admin@1234"
         });
         const injectedPasswordLogin = await request("POST", "/api/auth/login", {
             phone: temporaryAdminPhone,
-            password: "attacker_password"
+            password: "Attacker@123"
         });
         if (originalPasswordLogin.status !== 200 || injectedPasswordLogin.status !== 401) {
             throw new Error("Mật khẩu Admin bị thay đổi ngoài ý muốn khi cập nhật hồ sơ.");
@@ -542,7 +542,7 @@ async function runTests() {
     await assert("TC-ACCOUNT-SOFT-DELETE-01: Xóa mềm và khôi phục tài khoản độc giả/nhân viên", async () => {
         const readerDelete = await request("DELETE", `/api/docgia/${temporaryReaderObjectId}`, null, { Authorization: `Bearer ${temporaryAdminToken}` });
         const readerDocument = await MongoDB.client.db().collection("docgia").findOne({ _id: new ObjectId(temporaryReaderObjectId) });
-        const readerLoginAfterDelete = await request("POST", "/api/auth/login", { phone: temporaryReaderPhone, password: "reader_test_password" });
+        const readerLoginAfterDelete = await request("POST", "/api/auth/login", { phone: temporaryReaderPhone, password: "Reader@1234" });
         const readerSessionAfterDelete = await request("GET", "/api/auth/me", null, { Authorization: `Bearer ${temporaryReaderToken}` });
         const hiddenReader = await request("GET", "/api/docgia", null, { Authorization: `Bearer ${temporaryAdminToken}` });
         const deletedReaders = await request("GET", "/api/docgia?includeDeleted=true", null, { Authorization: `Bearer ${temporaryAdminToken}` });
@@ -550,7 +550,7 @@ async function runTests() {
             throw new Error(`Độc giả phải được ẩn mềm, giữ document, mất quyền đăng nhập và chỉ xuất hiện trong danh sách Admin; delete=${readerDelete.status}, DaXoa=${readerDocument?.DaXoa}, login=${readerLoginAfterDelete.status}, oldSession=${readerSessionAfterDelete.status}, activeList=${Array.isArray(hiddenReader.data) && hiddenReader.data.some(item => item.MaDocGia === temporaryReaderId)}, adminList=${Array.isArray(deletedReaders.data) && deletedReaders.data.some(item => item.MaDocGia === temporaryReaderId && item.ThoiGianXoa && item.MaNguoiXoa)}`);
         }
         const readerRestore = await request("PUT", `/api/docgia/${temporaryReaderObjectId}/restore`, {}, { Authorization: `Bearer ${temporaryAdminToken}` });
-        const readerLoginAfterRestore = await request("POST", "/api/auth/login", { phone: temporaryReaderPhone, password: "reader_test_password" });
+        const readerLoginAfterRestore = await request("POST", "/api/auth/login", { phone: temporaryReaderPhone, password: "Reader@1234" });
         const oldReaderSessionAfterRestore = await request("GET", "/api/auth/me", null, { Authorization: `Bearer ${temporaryReaderToken}` });
         if (readerRestore.status !== 200 || readerLoginAfterRestore.status !== 200 || oldReaderSessionAfterRestore.status !== 401 || Object.hasOwn(readerRestore.data.data, "DaXoa")) {
             throw new Error(`Khôi phục độc giả phải xóa metadata xóa mềm và cho phép đăng nhập lại bằng số điện thoại; restore=${readerRestore.status}, login=${readerLoginAfterRestore.status}, oldSession=${oldReaderSessionAfterRestore.status}, hasDeleted=${Object.hasOwn(readerRestore.data?.data || {}, "DaXoa")}`);
@@ -559,12 +559,12 @@ async function runTests() {
 
         const staffDelete = await request("DELETE", `/api/nhanvien/${createdNotificationStaffId}`, null, { Authorization: `Bearer ${temporaryAdminToken}` });
         const staffDocument = await MongoDB.client.db().collection("nhanvien").findOne({ _id: new ObjectId(createdNotificationStaffId) });
-        const staffLoginAfterDelete = await request("POST", "/api/auth/staff-login", { phone: createdNotificationStaffPhone, password: "notification_staff_password" });
+        const staffLoginAfterDelete = await request("POST", "/api/auth/staff-login", { phone: createdNotificationStaffPhone, password: "NotifyStaff@123" });
         if (staffDelete.status !== 200 || staffDocument?.DaXoa !== true || staffLoginAfterDelete.status !== 401) {
             throw new Error("Nhân viên phải được xóa mềm và không đăng nhập được sau khi bị xóa.");
         }
         const staffRestore = await request("PUT", `/api/nhanvien/${createdNotificationStaffId}/restore`, {}, { Authorization: `Bearer ${temporaryAdminToken}` });
-        const staffLoginAfterRestore = await request("POST", "/api/auth/staff-login", { phone: createdNotificationStaffPhone, password: "notification_staff_password" });
+        const staffLoginAfterRestore = await request("POST", "/api/auth/staff-login", { phone: createdNotificationStaffPhone, password: "NotifyStaff@123" });
         if (staffRestore.status !== 200 || staffLoginAfterRestore.status !== 200) {
             throw new Error("Khôi phục nhân viên phải cho phép đăng nhập lại bằng số điện thoại.");
         }
@@ -601,7 +601,7 @@ async function runTests() {
         });
         const blockedLogin = await request("POST", "/api/auth/staff-login", {
             phone: createdNotificationStaffPhone,
-            password: "notification_staff_password",
+            password: "NotifyStaff@123",
         });
         const wrongPasswordWhileLocked = await request("POST", "/api/auth/staff-login", {
             phone: createdNotificationStaffPhone,
@@ -609,7 +609,7 @@ async function runTests() {
         });
         const sharedLoginBlocked = await request("POST", "/api/auth/login", {
             phone: createdNotificationStaffPhone,
-            password: "notification_staff_password",
+            password: "NotifyStaff@123",
         });
         if (
             revokedSession.status !== 401 ||
@@ -632,7 +632,7 @@ async function runTests() {
         });
         const freshLogin = await request("POST", "/api/auth/staff-login", {
             phone: createdNotificationStaffPhone,
-            password: "notification_staff_password",
+            password: "NotifyStaff@123",
         });
         if (staleSession.status !== 401 || freshLogin.status !== 200) {
             throw new Error(`JWT cũ phải tiếp tục bị thu hồi sau mở khóa và đăng nhập mới được phép, nhận ${staleSession.status}/${freshLogin.status}`);
@@ -670,15 +670,15 @@ async function runTests() {
     await assert("TC-AUTH-05: Chỉ nhận số điện thoại làm thông tin đăng nhập", async () => {
         const readerCodeLogin = await request("POST", "/api/auth/login", {
             phone: temporaryReaderId,
-            password: "reader_test_password",
+            password: "Reader@1234",
         });
         const identifierAliasLogin = await request("POST", "/api/auth/login", {
             identifier: temporaryReaderPhone,
-            password: "reader_test_password",
+            password: "Reader@1234",
         });
         const phoneLogin = await request("POST", "/api/auth/login", {
             phone: temporaryReaderPhone,
-            password: "reader_test_password",
+            password: "Reader@1234",
         });
         if (readerCodeLogin.status !== 401 || identifierAliasLogin.status !== 400 || phoneLogin.status !== 200) {
             throw new Error(`Chỉ đăng nhập bằng SĐT; mã/alias/SĐT hợp lệ=${readerCodeLogin.status}/${identifierAliasLogin.status}/${phoneLogin.status}`);
@@ -824,7 +824,7 @@ async function runTests() {
             NgaySinh: "2000-01-01",
             Phai: 1,
             DienThoai: `08${String(Date.now()).slice(-8)}`,
-            MatKhau: "other_reader_test_password",
+            MatKhau: "OtherReader@123",
         });
         temporaryOtherReaderObjectId = String(other._id);
         temporaryOtherReaderId = `DG-${String(800000 + Math.floor(Math.random() * 199999)).padStart(6, "0")}`;
@@ -1175,17 +1175,17 @@ async function runTests() {
             HoTenNV: "Ứng viên kiểm thử",
             SoDienThoai: phone,
             DiaChi: "Cần Thơ",
-            MatKhau: "applicant_test_password",
+            MatKhau: "Applicant@123",
         });
         if (submitted.data?.data?._id) testApplicationIds.push(String(submitted.data.data._id));
         if (submitted.status !== 201 || submitted.data.data.TrangThai !== "ChoDuyet" || "MatKhau" in submitted.data.data) {
             throw new Error(`Đăng ký hồ sơ không đúng, status=${submitted.status}`);
         }
-        const blockedLogin = await request("POST", "/api/auth/staff-login", { phone: phone, password: "applicant_test_password" });
+        const blockedLogin = await request("POST", "/api/auth/staff-login", { phone: phone, password: "Applicant@123" });
         if (blockedLogin.status !== 403 || blockedLogin.data.token || !blockedLogin.data.message.includes("chờ")) {
             throw new Error(`Hồ sơ chờ duyệt không bị chặn đúng, status=${blockedLogin.status}`);
         }
-        const pendingStatus = await request("POST", "/api/yeu-cau-nhan-vien/status", { SoDienThoai: phone, MatKhau: "applicant_test_password" });
+        const pendingStatus = await request("POST", "/api/yeu-cau-nhan-vien/status", { SoDienThoai: phone, MatKhau: "Applicant@123" });
         const invalidStatus = await request("POST", "/api/yeu-cau-nhan-vien/status", { SoDienThoai: phone, MatKhau: "wrong_password" });
         if (pendingStatus.status !== 200 || pendingStatus.data.data.TrangThai !== "ChoDuyet" || pendingStatus.data.token || invalidStatus.status !== 401) {
             throw new Error(`Tra cứu hồ sơ chờ/sai mật khẩu chưa đúng, status=${pendingStatus.status}/${invalidStatus.status}`);
@@ -1220,11 +1220,11 @@ async function runTests() {
             String(reviewerAccount._id) === String(applicantAccount._id)) {
             throw new Error("Hồ sơ không lưu đúng hai tham chiếu MSNV riêng biệt: người duyệt và nhân viên được tạo.");
         }
-        const activeLogin = await request("POST", "/api/auth/staff-login", { phone: phone, password: "applicant_test_password" });
+        const activeLogin = await request("POST", "/api/auth/staff-login", { phone: phone, password: "Applicant@123" });
         if (activeLogin.status !== 200 || activeLogin.data.data.MSNV !== approved.data.data.MSNV) {
             throw new Error(`Nhân viên được duyệt không đăng nhập được, status=${activeLogin.status}`);
         }
-        const approvedStatus = await request("POST", "/api/yeu-cau-nhan-vien/status", { SoDienThoai: phone, MatKhau: "applicant_test_password" });
+        const approvedStatus = await request("POST", "/api/yeu-cau-nhan-vien/status", { SoDienThoai: phone, MatKhau: "Applicant@123" });
         if (approvedStatus.status !== 200 || approvedStatus.data.data.TrangThai !== "DaDuyet" || approvedStatus.data.data.MSNV !== approved.data.data.MSNV || approvedStatus.data.token) {
             throw new Error(`Không tra cứu được hồ sơ đã duyệt, status=${approvedStatus.status}`);
         }
@@ -1246,14 +1246,14 @@ async function runTests() {
     await assert("TC-STAFF-APPLICATION-02: Admin từ chối hồ sơ có lý do và chỉ ứng viên hợp lệ xem được trạng thái", async () => {
         const phone = `06${String(Date.now() + 1).slice(-8)}`;
         const submitted = await request("POST", "/api/yeu-cau-nhan-vien", {
-            HoTenNV: "Ứng viên bị từ chối", SoDienThoai: phone, DiaChi: "Cần Thơ", MatKhau: "applicant_test_password",
+            HoTenNV: "Ứng viên bị từ chối", SoDienThoai: phone, DiaChi: "Cần Thơ", MatKhau: "Applicant@123",
         });
         if (submitted.data?.data?._id) testApplicationIds.push(String(submitted.data.data._id));
         if (submitted.status !== 201) throw new Error(`Không gửi được hồ sơ kiểm thử, status=${submitted.status}`);
         const headers = { Authorization: `Bearer ${temporaryAdminToken}` };
         const rejected = await request("PUT", `/api/yeu-cau-nhan-vien/${submitted.data.data._id}/reject`, { LyDoTuChoi: "Thiếu thông tin xác minh." }, headers);
-        const rejectedStatus = await request("POST", "/api/yeu-cau-nhan-vien/status", { SoDienThoai: phone, MatKhau: "applicant_test_password" });
-        const login = await request("POST", "/api/auth/staff-login", { phone: phone, password: "applicant_test_password" });
+        const rejectedStatus = await request("POST", "/api/yeu-cau-nhan-vien/status", { SoDienThoai: phone, MatKhau: "Applicant@123" });
+        const login = await request("POST", "/api/auth/staff-login", { phone: phone, password: "Applicant@123" });
         const saved = await MongoDB.client.db().collection("yeucaunhanvien").findOne({ _id: new (require("mongodb").ObjectId)(submitted.data.data._id) });
         if (rejected.status !== 200 || login.status !== 403 || !login.data.message.includes("Thiếu thông tin") || saved?.TrangThai !== "TuChoi") {
             throw new Error(`Từ chối hồ sơ chưa đúng, reject/login=${rejected.status}/${login.status}`);
@@ -1265,11 +1265,11 @@ async function runTests() {
             throw new Error(`Tra cứu không trả trạng thái/lý do từ chối, status=${rejectedStatus.status}`);
         }
         const resubmitted = await request("POST", "/api/yeu-cau-nhan-vien", {
-            HoTenNV: "Ứng viên bị từ chối", SoDienThoai: phone, DiaChi: "Cần Thơ", MatKhau: "applicant_new_password",
+            HoTenNV: "Ứng viên bị từ chối", SoDienThoai: phone, DiaChi: "Cần Thơ", MatKhau: "ApplicantNew@123",
         });
         if (resubmitted.data?.data?._id) testApplicationIds.push(String(resubmitted.data.data._id));
-        const previousPassword = await request("POST", "/api/auth/staff-login", { phone: phone, password: "applicant_test_password" });
-        const newPassword = await request("POST", "/api/auth/staff-login", { phone: phone, password: "applicant_new_password" });
+        const previousPassword = await request("POST", "/api/auth/staff-login", { phone: phone, password: "Applicant@123" });
+        const newPassword = await request("POST", "/api/auth/staff-login", { phone: phone, password: "ApplicantNew@123" });
         if (resubmitted.status !== 201 || resubmitted.data.data.TrangThai !== "ChoDuyet" || previousPassword.status !== 401 || newPassword.status !== 403) {
             throw new Error("Ứng viên không thể gửi lại hồ sơ sau khi bị từ chối.");
         }
@@ -1382,7 +1382,7 @@ async function runTests() {
         });
         const lockedReaderLogin = await request("POST", "/api/auth/login", {
             phone: temporaryReaderPhone,
-            password: "reader_test_password",
+            password: "Reader@1234",
         });
         const wrongPasswordWhileReaderLocked = await request("POST", "/api/auth/login", {
             phone: temporaryReaderPhone,
@@ -1425,7 +1425,7 @@ async function runTests() {
         }
         const readerFreshLogin = await request("POST", "/api/auth/login", {
             phone: temporaryReaderPhone,
-            password: "reader_test_password",
+            password: "Reader@1234",
         });
         if (readerFreshLogin.status !== 200 || !readerFreshLogin.data.token) {
             throw new Error(`Độc giả phải đăng nhập lại thành công sau khi được mở khóa, nhận HTTP ${readerFreshLogin.status}`);
@@ -1452,6 +1452,72 @@ async function runTests() {
             thresholdUnlock.data.data.SoLanViPham !== 3
         ) {
             throw new Error(`Kỳ vọng mở khóa về danh sách đen khi đạt ngưỡng, nhận status=${thresholdUnlock.status}`);
+        }
+    });
+
+    await runTest("Kiểm tra định dạng SĐT Việt Nam và mật khẩu mạnh khi đăng ký hoặc cập nhật hồ sơ", async () => {
+        const invalidPhones = ["0123456789", "123456789"];
+        for (const badPhone of invalidPhones) {
+            const badRegister = await request("POST", "/api/auth/register", {
+                HoLot: "Kiểm tra", Ten: "SĐT", NgaySinh: "2000-01-01", Phai: 1,
+                DiaChi: "Cần Thơ", DienThoai: badPhone, MatKhau: "Reader@1234",
+            });
+            if (badRegister.status !== 400) {
+                throw new Error(`Đăng ký độc giả phải từ chối SĐT '${badPhone}' với HTTP 400, nhận ${badRegister.status}`);
+            }
+            const badStaffApp = await request("POST", "/api/yeu-cau-nhan-vien", {
+                HoTenNV: "Ứng viên SĐT sai", SoDienThoai: badPhone, DiaChi: "Cần Thơ", MatKhau: "Applicant@123",
+            });
+            if (badStaffApp.status !== 400) {
+                throw new Error(`Hồ sơ nhân viên phải từ chối SĐT '${badPhone}' với HTTP 400, nhận ${badStaffApp.status}`);
+            }
+        }
+
+        const weakPasswords = ["Ab1!234", "Abcdefgh!", "12345678!", "Abcdef12"];
+        for (const weakPass of weakPasswords) {
+            const badPassRegister = await request("POST", "/api/auth/register", {
+                HoLot: "Kiểm tra", Ten: "Mật khẩu", NgaySinh: "2000-01-01", Phai: 1,
+                DiaChi: "Cần Thơ", DienThoai: `09${String(Date.now() + 7000).slice(-8)}`, MatKhau: weakPass,
+            });
+            if (badPassRegister.status !== 400) {
+                throw new Error(`Đăng ký độc giả phải từ chối mật khẩu yếu '${weakPass}' với HTTP 400, nhận ${badPassRegister.status}`);
+            }
+            const badPassStaffApp = await request("POST", "/api/yeu-cau-nhan-vien", {
+                HoTenNV: "Ứng viên MK yếu", SoDienThoai: `08${String(Date.now() + 8000).slice(-8)}`, DiaChi: "Cần Thơ", MatKhau: weakPass,
+            });
+            if (badPassStaffApp.status !== 400) {
+                throw new Error(`Hồ sơ nhân viên phải từ chối mật khẩu yếu '${weakPass}' với HTTP 400, nhận ${badPassStaffApp.status}`);
+            }
+        }
+
+        const badStaffCreate = await request(
+            "POST",
+            "/api/nhanvien",
+            { HoTenNV: "NV Sai MK", ChucVu: "STAFF", SoDienThoai: `07${String(Date.now() + 9000).slice(-8)}`, MatKhau: "weakpass" },
+            { Authorization: `Bearer ${temporaryAdminToken}` }
+        );
+        if (badStaffCreate.status !== 400) {
+            throw new Error(`Tạo nhân viên phải từ chối mật khẩu yếu với HTTP 400, nhận ${badStaffCreate.status}`);
+        }
+
+        const badReaderUpdate = await request(
+            "PUT",
+            `/api/docgia/${temporaryReaderId}`,
+            { DienThoai: "123456789" },
+            { Authorization: `Bearer ${temporaryReaderToken}` }
+        );
+        if (badReaderUpdate.status !== 400) {
+            throw new Error(`Cập nhật hồ sơ độc giả phải từ chối SĐT sai định dạng với HTTP 400, nhận ${badReaderUpdate.status}`);
+        }
+
+        const badStaffUpdate = await request(
+            "PUT",
+            `/api/nhanvien/${temporaryAdminId}`,
+            { SoDienThoai: "123456789" },
+            { Authorization: `Bearer ${temporaryAdminToken}` }
+        );
+        if (badStaffUpdate.status !== 400) {
+            throw new Error(`Cập nhật hồ sơ nhân viên phải từ chối SĐT sai định dạng với HTTP 400, nhận ${badStaffUpdate.status}`);
         }
     });
 

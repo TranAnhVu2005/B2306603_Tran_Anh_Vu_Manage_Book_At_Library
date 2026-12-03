@@ -37,14 +37,15 @@
               </div>
               <div class="mb-3">
                 <label for="staff-phone-register" class="small fw-bold text-dark mb-1">Số điện thoại</label>
-                <input id="staff-phone-register" v-model.trim="form.SoDienThoai" class="form-control ath-input" type="tel" inputmode="tel" autocomplete="tel" pattern="\+?[0-9]{9,15}" maxlength="16" required />
+                <input id="staff-phone-register" v-model.trim="form.SoDienThoai" class="form-control ath-input" type="tel" inputmode="numeric" autocomplete="tel" pattern="0[35789][0-9]{8}" title="Số điện thoại Việt Nam gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09" maxlength="10" required />
+                <small class="text-muted d-block mt-1">Số điện thoại Việt Nam gồm 10 chữ số (03, 05, 07, 08, 09).</small>
               </div>
               <div class="mb-3">
                 <label for="staff-address" class="small fw-bold text-dark mb-1">Địa chỉ</label>
                 <input id="staff-address" v-model.trim="form.DiaChi" class="form-control ath-input" autocomplete="street-address" maxlength="300" />
               </div>
               <div class="mb-3">
-                <label for="staff-register-password" class="small fw-bold text-dark mb-1">Mật khẩu (tối thiểu 8 ký tự)</label>
+                <label for="staff-register-password" class="small fw-bold text-dark mb-1">Mật khẩu (tối thiểu 8 ký tự, có chữ, số &amp; ký tự đặc biệt)</label>
                 <input id="staff-register-password" v-model="form.MatKhau" type="password" class="form-control ath-input" autocomplete="new-password" minlength="8" maxlength="128" required />
               </div>
               <div class="mb-4">
@@ -66,6 +67,7 @@
 <script>
 import ToastNotification from "@/components/ToastNotification.vue";
 import authService from "@/services/auth.service";
+import { validatePhone, validatePassword } from "@/utils/validation.util";
 
 export default {
   components: { ToastNotification },
@@ -73,6 +75,16 @@ export default {
   methods: {
     /** Kiểm tra khớp mật khẩu xác nhận và gửi hồ sơ đăng ký nhân viên lên Backend */
     async submit() {
+      const phoneError = validatePhone(this.form.SoDienThoai);
+      if (phoneError) {
+        this.$refs.toast.show(phoneError, "error");
+        return;
+      }
+      const passwordError = validatePassword(this.form.MatKhau);
+      if (passwordError) {
+        this.$refs.toast.show(passwordError, "error");
+        return;
+      }
       if (this.form.MatKhau !== this.confirmPassword) {
         this.$refs.toast.show("Mật khẩu xác nhận không khớp.", "error");
         return;

@@ -20,6 +20,7 @@ const { ObjectId } = require("mongodb");
 const PasswordUtil = require("../utils/password.util");
 const NhanVienService = require("./nhanvien.service");
 const AuditLogService = require("./audit-log.service");
+const { assertValidPhone, assertValidPassword } = require("../utils/validation.util");
 
 /** Các trường công khai được phép trả về qua API (tuyệt đối ẩn trường MatKhau). */
 const publicFields = {
@@ -46,8 +47,8 @@ class YeuCauNhanVienService {
         const MatKhau = String(payload.MatKhau || "");
         if (!HoTenNV || !SoDienThoai || !MatKhau) throw new Error("Vui lòng nhập họ tên, số điện thoại và mật khẩu.");
         if (HoTenNV.length > 120 || DiaChi.length > 300) throw new Error("Thông tin đăng ký vượt quá độ dài cho phép.");
-        if (!/^\+?[0-9]{9,15}$/.test(SoDienThoai)) throw new Error("Số điện thoại phải có từ 9 đến 15 chữ số.");
-        if (MatKhau.length < 8 || MatKhau.length > 128) throw new Error("Mật khẩu phải có từ 8 đến 128 ký tự.");
+        assertValidPhone(SoDienThoai);
+        assertValidPassword(MatKhau);
 
         if (await this.NhanVien.findOne({ SoDienThoai }, { projection: { _id: 1 } })) {
             throw new Error("Số điện thoại này đã có tài khoản nhân viên.");

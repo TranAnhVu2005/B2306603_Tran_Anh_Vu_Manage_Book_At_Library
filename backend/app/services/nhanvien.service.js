@@ -1,5 +1,6 @@
 const { ObjectId } = require("mongodb");
 const PasswordUtil = require("../utils/password.util");
+const { assertValidPhone, assertValidPassword } = require("../utils/validation.util");
 
 const publicFields = {
     _id: 1,
@@ -84,16 +85,15 @@ class NhanVienService {
 
     // Thêm tài khoản nhân viên
     async create(payload) {
-        const data = await this.extractData(payload, true);
-
-        if (!data.HoTenNV || !data.MatKhau || !data.SoDienThoai) {
+        if (!String(payload.HoTenNV || "").trim() || !payload.MatKhau || !String(payload.SoDienThoai || "").trim()) {
             throw new Error("Vui lòng điền đầy đủ Họ tên, số điện thoại và mật khẩu nhân viên.");
         }
+        assertValidPhone(payload.SoDienThoai);
+        assertValidPassword(payload.MatKhau);
+
+        const data = await this.extractData(payload, true);
         if (!["STAFF", "ADMIN"].includes(data.ChucVu)) {
             throw new Error("Chức vụ nhân viên không hợp lệ. Chỉ chấp nhận STAFF hoặc ADMIN.");
-        }
-        if (!/^\+?[0-9]{9,15}$/.test(data.SoDienThoai)) {
-            throw new Error("Số điện thoại nhân viên phải có từ 9 đến 15 chữ số.");
         }
         if (await this.NhanVien.findOne({ SoDienThoai: data.SoDienThoai }, { projection: { _id: 1 } })) {
             throw new Error("Số điện thoại nhân viên đã được sử dụng.");
@@ -277,9 +277,7 @@ class NhanVienService {
             throw new Error("Họ tên nhân viên không được để trống.");
         }
         if (data.SoDienThoai !== undefined) {
-            if (!/^\+?[0-9]{9,15}$/.test(data.SoDienThoai)) {
-                throw new Error("Số điện thoại nhân viên phải có từ 9 đến 15 chữ số.");
-            }
+            assertValidPhone(data.SoDienThoai);
             let phoneFilter = { SoDienThoai: data.SoDienThoai };
             if (ObjectId.isValid(id)) phoneFilter._id = { $ne: new ObjectId(id) };
             else phoneFilter.MSNV = { $ne: id };

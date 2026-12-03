@@ -835,9 +835,11 @@
               </label>
               <label class="profile-form-field profile-form-field-wide">
                 <span>Số điện thoại đăng nhập</span>
-                <input v-model.trim="profileForm.DienThoai" class="ath-input" type="tel" autocomplete="tel"
+                <input v-model.trim="profileForm.DienThoai" class="ath-input" type="tel" inputmode="numeric" autocomplete="tel"
+                  pattern="0[35789][0-9]{8}"
+                  title="Số điện thoại Việt Nam gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09"
                   :required="Boolean(readerInfo?.DienThoai)"
-                  maxlength="20" />
+                  maxlength="10" />
                 <small v-if="!readerInfo?.DienThoai" class="profile-field-hint">Tài khoản Google chưa có số điện thoại. Bạn có thể bổ sung sau; trường này không bắt buộc để lưu hồ sơ.</small>
               </label>
               <label class="profile-form-field profile-form-field-wide">
@@ -898,6 +900,7 @@ import theoDoiService from "../services/theodoimuon.service";
 import sachService from "../services/sach.service";
 import payosService from "../services/payos.service";
 import { prepareImageUpload } from "../utils/image-upload.util";
+import { validatePhone } from "../utils/validation.util";
 
 export default {
   name: "ProfileView",
@@ -1521,6 +1524,15 @@ export default {
      * và tệp `AnhDaiDien` (nếu có) vào `FormData`, sau đó đồng bộ kết quả trả về vào `authService.setUser()`.
      */
     async saveProfile() {
+      const hasExistingPhone = Boolean(this.readerInfo?.DienThoai);
+      const trimmedPhone = String(this.profileForm.DienThoai || "").trim();
+      if (hasExistingPhone || trimmedPhone) {
+        const phoneError = validatePhone(trimmedPhone);
+        if (phoneError) {
+          this.$refs.toast?.show(phoneError, "error");
+          return;
+        }
+      }
       this.savingProfile = true;
       try {
         const profile = this.readerInfo;

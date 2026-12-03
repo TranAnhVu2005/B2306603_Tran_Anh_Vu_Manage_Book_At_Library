@@ -87,14 +87,15 @@ Các yêu cầu trên là mục tiêu triển khai, không mô tả rằng hệ 
     "Phai": "Nam", // Hoặc 1 (Nam), 0 (Nữ)
     "DiaChi": "Ninh Kiều, Cần Thơ",
     "DienThoai": "0912345678",
-    "MatKhau": "123456"
+    "MatKhau": "Reader@123"
   }
   ```
+* **Ràng buộc đầu vào**: `DienThoai` phải là số điện thoại Việt Nam gồm 10 chữ số (`/^0[35789][0-9]{8}$/`); `MatKhau` dài 8–128 ký tự, có ít nhất 1 chữ cái, 1 chữ số và 1 ký tự đặc biệt.
 * **Response (201 Created)**: Tạo thẻ thành công, mã tự sinh dạng `DG-000001`, mật khẩu được băm Bcrypt. `NgaySinh` khi trả trong response có dạng ISO 8601 UTC, ví dụ `2003-09-15T00:00:00.000Z`.
 
 ### 📌 `POST /api/yeu-cau-nhan-vien` (Gửi hồ sơ đăng ký nhân viên)
-* **Quyền truy cập**: Public, có rate limit; chỉ nhận `HoTenNV`, `SoDienThoai`, `DiaChi`, `MatKhau` scalar. Mật khẩu tối thiểu 8 ký tự và được Bcrypt trước khi lưu.
-* **Xử lý**: Tạo hồ sơ `yeucaunhanvien` trạng thái `ChoDuyet`; không tạo hồ sơ độc giả/nhân viên, không cấp JWT. Số điện thoại phải hợp lệ, chưa tồn tại trong `docgia`, `nhanvien` và chưa có hồ sơ đang chờ.
+* **Quyền truy cập**: Public, có rate limit; chỉ nhận `HoTenNV`, `SoDienThoai`, `DiaChi`, `MatKhau` scalar. Mật khẩu dài 8–128 ký tự, gồm ít nhất 1 chữ cái, 1 chữ số và 1 ký tự đặc biệt, được băm Bcrypt trước khi lưu.
+* **Xử lý**: Tạo hồ sơ `yeucaunhanvien` trạng thái `ChoDuyet`; không tạo hồ sơ độc giả/nhân viên, không cấp JWT. `SoDienThoai` phải đúng định dạng Việt Nam 10 chữ số (`/^0[35789][0-9]{8}$/`), chưa tồn tại trong `docgia`, `nhanvien` và chưa có hồ sơ đang chờ.
 * **Response (201 Created)**: `{ message, data }`; dữ liệu chỉ gồm id, họ tên, số điện thoại, địa chỉ, trạng thái và thời gian gửi; không có mật khẩu.
 
 ### API duyệt hồ sơ nhân viên
@@ -111,7 +112,7 @@ Các yêu cầu trên là mục tiêu triển khai, không mô tả rằng hệ 
 
 ### Cập nhật hồ sơ nhân viên (`PUT /api/nhanvien/:id`)
 * **Quyền truy cập**: Nhân viên hoặc quản trị viên đã đăng nhập; chỉ được cập nhật hồ sơ có `_id` hoặc `MSNV` khớp với danh tính trong JWT.
-* **Trường được phép sửa**: `HoTenNV`, `SoDienThoai`, `DiaChi`; ảnh `AnhDaiDien` được gửi bằng multipart file và backend chuyển lên Cloudinary. Không cho phép sửa `MSNV`, `ChucVu` hoặc `MatKhau`.
+* **Trường được phép sửa**: `HoTenNV`, `SoDienThoai`, `DiaChi`; ảnh `AnhDaiDien` được gửi bằng multipart file và backend chuyển lên Cloudinary. `SoDienThoai` nếu cập nhật phải đúng định dạng Việt Nam 10 chữ số (`/^0[35789][0-9]{8}$/`) và không trùng tài khoản khác. Không cho phép sửa `MSNV`, `ChucVu` hoặc `MatKhau`.
 * **Response**: `{ "message": "...", "data": { ... } }`; `data` chỉ gồm các trường nhân viên trong CDM, có URL ảnh nhưng không chứa `MatKhau` hoặc `MaAnhCloudinary`.
 
 ### Danh sách nhân viên (`GET /api/nhanvien`)
@@ -121,7 +122,7 @@ Các yêu cầu trên là mục tiêu triển khai, không mô tả rằng hệ 
 
 ### Tạo tài khoản nhân viên (`POST /api/nhanvien`)
 * **Quyền truy cập**: Chỉ ADMIN.
-* **Trường bắt buộc**: `HoTenNV`, `SoDienThoai`, `MatKhau`; số điện thoại phải có 9–15 chữ số (có thể có tiền tố `+`) và chưa được dùng bởi nhân viên khác. Hệ thống tự sinh `MSNV`.
+* **Trường bắt buộc**: `HoTenNV`, `SoDienThoai`, `MatKhau`; số điện thoại phải đúng định dạng Việt Nam 10 chữ số (`/^0[35789][0-9]{8}$/`) và chưa được dùng bởi tài khoản/hồ sơ khác; mật khẩu dài 8–128 ký tự, gồm ít nhất 1 chữ cái, 1 chữ số và 1 ký tự đặc biệt. Hệ thống tự sinh `MSNV`.
 * **Đăng nhập**: Tài khoản nhân viên dùng `SoDienThoai`; đăng nhập bằng `MSNV` bị từ chối. Tài khoản đã xóa mềm không đăng nhập được; Admin có thể khôi phục qua API bên dưới.
 * `PUT /api/nhanvien/:id/lock`: [ADMIN] Nhận `{ "LyDo": "..." }`; chỉ khóa thủ thư đang hoạt động. Admin tự khóa hoặc tác động lên tài khoản Admin khác bị từ chối 403. Tăng `PhienBanToken`, ghi nhật ký kiểm toán và thông báo thủ thư.
 * `PUT /api/nhanvien/:id/unlock`: [ADMIN] Nhận `{ "LyDo": "..." }`; chỉ mở khóa thủ thư đang bị khóa. Giữ nguyên phiên bản token đã tăng, ghi nhật ký và thông báo.
@@ -166,7 +167,7 @@ Các yêu cầu trên là mục tiêu triển khai, không mô tả rằng hệ 
 * `GET /api/docgia/:id`: Xem hồ sơ độc giả theo `_id`, `MaDocGia` hoặc `DienThoai`; hồ sơ đã xóa mềm trả 404.
 * `GET /api/docgia?includeDeleted=true`: [ADMIN] Xem cả hồ sơ đã xóa mềm; metadata `DaXoa`, `ThoiGianXoa`, `MaNguoiXoa` chỉ trả trên hồ sơ đã xóa.
 * `POST /api/docgia`: Tạo hồ sơ độc giả mới.
-* `PUT /api/docgia/:id`: [Độc giả đã đăng nhập] Cập nhật hồ sơ của chính mình; xác thực JWT và chỉ cho phép sửa `HoLot`, `Ten`, `NgaySinh`, `Phai`, `DiaChi`, `DienThoai`; ảnh đại diện được gửi dưới dạng multipart file `AnhDaiDien` và được chuyển backend sang Cloudinary. Tài khoản Google chưa có `DienThoai` được phép bỏ qua trường này khi cập nhật hồ sơ/ảnh; số điện thoại được bổ sung hoặc thay đổi phải đúng định dạng và chưa được tài khoản khác sử dụng. Nếu hồ sơ đã có số điện thoại thì không được xóa số đó. Không cho phép sửa mã độc giả, mật khẩu, vai trò, trạng thái thẻ hoặc số lần vi phạm. Response chỉ có URL ảnh, không có `MaAnhCloudinary`.
+* `PUT /api/docgia/:id`: [Độc giả đã đăng nhập] Cập nhật hồ sơ của chính mình; xác thực JWT và chỉ cho phép sửa `HoLot`, `Ten`, `NgaySinh`, `Phai`, `DiaChi`, `DienThoai`; ảnh đại diện được gửi dưới dạng multipart file `AnhDaiDien` và được chuyển backend sang Cloudinary. Tài khoản Google chưa có `DienThoai` được phép bỏ qua trường này khi cập nhật hồ sơ/ảnh; số điện thoại được bổ sung hoặc gửi lên phải đúng định dạng Việt Nam 10 chữ số (`/^0[35789][0-9]{8}$/`) và chưa được tài khoản khác sử dụng. Nếu hồ sơ đã có số điện thoại thì không được xóa số đó. Không cho phép sửa mã độc giả, mật khẩu, vai trò, trạng thái thẻ hoặc số lần vi phạm. Response chỉ có URL ảnh, không có `MaAnhCloudinary`.
 * `PUT /api/docgia/:id/lock`: [Super Admin] Khóa khẩn cấp thẻ đang hoạt động (`HoatDong` → `Khoa`), không thay đổi `SoLanViPham`.
 * `PUT /api/docgia/:id/unblock`: [Super Admin] Chỉ mở khóa thẻ trạng thái `Khoa`; giữ nguyên `SoLanViPham`. Nếu đã đạt 3 lần vi phạm, trạng thái sau mở khóa là `DanhSachDen`.
 * `PUT /api/docgia/:id/reinstate`: [Super Admin] Xét gỡ khỏi Danh sách đen bằng thao tác riêng (`DanhSachDen` → `HoatDong`) và đặt `SoLanViPham = 0` cho chu kỳ tiếp theo; ghi sự kiện `DOCGIA_GO_DANH_SACH_DEN` với giá trị trước/sau vào `nhatkykiemtoan`. Không dùng thay cho mở khóa khẩn cấp.

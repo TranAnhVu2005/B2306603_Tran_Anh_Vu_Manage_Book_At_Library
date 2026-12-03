@@ -40,12 +40,17 @@
                   </span>
                   <input
                     type="tel"
+                    inputmode="numeric"
+                    maxlength="10"
+                    pattern="0[35789][0-9]{8}"
+                    title="Số điện thoại Việt Nam gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09"
                     class="form-control ath-input border-start-0"
-                    v-model="form.DienThoai"
-                    placeholder="Nhập số điện thoại..."
+                    v-model.trim="form.DienThoai"
+                    placeholder="VD: 0912345678"
                     required
                   />
                 </div>
+                <small class="text-muted d-block mt-1">Số điện thoại Việt Nam gồm 10 chữ số (03, 05, 07, 08, 09).</small>
               </div>
 
               <!-- Họ tên đệm + Tên (Tách riêng 2 trường HoLot và Ten theo đúng lược đồ CDM DOCGIA) -->
@@ -140,12 +145,15 @@
                   </span>
                   <input
                     type="password"
+                    minlength="8"
+                    maxlength="128"
                     class="form-control ath-input border-start-0"
                     v-model="form.MatKhau"
                     placeholder="Nhập mật khẩu..."
                     required
                   />
                 </div>
+                <small class="text-muted d-block mt-1">Tối thiểu 8 ký tự, gồm ít nhất 1 chữ cái, 1 chữ số và 1 ký tự đặc biệt (VD: @, #, !).</small>
               </div>
 
               <button type="submit" class="ath-btn-primary w-100 py-2 mb-3" :disabled="loading">
@@ -183,6 +191,7 @@
  */
 import ToastNotification from "../components/ToastNotification.vue";
 import authService from "../services/auth.service";
+import { validatePhone, validatePassword } from "../utils/validation.util";
 
 export default {
   name: "RegisterView",
@@ -211,6 +220,18 @@ export default {
      * Hiển thị mã thẻ `MaDocGia` vừa được cấp trên Toast và tự động chuyển sang `/login` sau 1.5 giây.
      */
     async handleRegister() {
+      const phone = String(this.form.DienThoai || "").trim();
+      const phoneError = validatePhone(phone);
+      if (phoneError) {
+        this.$refs.toast.show(phoneError, "error");
+        return;
+      }
+      const passwordError = validatePassword(this.form.MatKhau);
+      if (passwordError) {
+        this.$refs.toast.show(passwordError, "error");
+        return;
+      }
+      this.form.DienThoai = phone;
       this.loading = true;
       try {
         const res = await authService.register(this.form);

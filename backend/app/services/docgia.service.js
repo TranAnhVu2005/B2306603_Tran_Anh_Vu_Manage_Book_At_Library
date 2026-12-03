@@ -1,6 +1,7 @@
 const { ObjectId } = require("mongodb");
 const PasswordUtil = require("../utils/password.util");
 const { dateFromCalendarKey } = require("../utils/date.util");
+const { assertValidPhone, assertValidPassword } = require("../utils/validation.util");
 
 //Các trường được phép lấy ra, không thể nào đưa mật khẩu qua api được
 const publicFields = {
@@ -134,16 +135,15 @@ class DocGiaService {
      * Kiểm tra trùng SĐT trên cả 3 collection: `docgia`, `nhanvien` và `yeucaunhanvien`.
      */
     async create(payload) {
-        const data = await this.extractData(payload, true);
-        if (!data.HoLot || !data.Ten || !data.DienThoai || !data.MatKhau) {
+        if (!String(payload.HoLot || "").trim() || !String(payload.Ten || "").trim() || !String(payload.DienThoai || "").trim() || !payload.MatKhau) {
             throw new Error("Vui lòng điền đầy đủ các thông tin bắt buộc: Họ lót, Tên, Số điện thoại và Mật khẩu.");
         }
 
-        // Tài khoản độc giả hiện chỉ hỗ trợ đăng nhập bằng số điện thoại Việt Nam.
-        const phoneRegex = /^0[35789][0-9]{8}$/;
-        if (!phoneRegex.test(data.DienThoai)) {
-            throw new Error("Số điện thoại không đúng định dạng chuẩn.");
-        }
+        // Tài khoản độc giả chỉ hỗ trợ đăng ký bằng số điện thoại Việt Nam và mật khẩu mạnh.
+        assertValidPhone(payload.DienThoai);
+        assertValidPassword(payload.MatKhau);
+
+        const data = await this.extractData(payload, true);
 
         // Kiểm tra trùng số điện thoại
         const existingPhone = await this.DocGia.findOne({ DienThoai: data.DienThoai });
@@ -344,17 +344,13 @@ class DocGiaService {
             throw new Error("Tên không được để trống.");
         }
         if (data.DienThoai !== undefined) {
-            const phoneRegex = /^(0[35789])([0-9]{8})$/;
             if (!data.DienThoai && !current.DienThoai && current.MaTaiKhoanGoogle) {
                 // Google-only reader may save other profile fields without supplying a phone.
                 delete data.DienThoai;
             }
         }
         if (data.DienThoai !== undefined) {
-            const phoneRegex = /^(0[35789])([0-9]{8})$/;
-            if (data.DienThoai !== current.DienThoai && !phoneRegex.test(data.DienThoai)) {
-                throw new Error("Số điện thoại không đúng định dạng chuẩn.");
-            }
+            assertValidPhone(data.DienThoai);
             const existingPhone = await this.DocGia.findOne({
                 DienThoai: data.DienThoai,
                 _id: { $ne: current._id },
