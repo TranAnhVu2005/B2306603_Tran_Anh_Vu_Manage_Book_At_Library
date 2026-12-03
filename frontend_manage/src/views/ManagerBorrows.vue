@@ -301,7 +301,7 @@
                         </button>
                       </template>
                       <template v-else-if="item.TrangThai === 'DangMuon'">
-                        <button class="ath-action-btn ath-action-btn-success" @click="handleReturn(item)" type="button">
+                        <button class="ath-action-btn ath-action-btn-success" @click="openReturnModal(item)" type="button">
                           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="1.5" aria-hidden="true">
                             <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
@@ -346,7 +346,7 @@
                         </button>
                       </template>
                       <template v-else>
-                        <button class="ath-action-btn ath-action-btn-danger" @click="handleDelete(item)" type="button">
+                        <button class="ath-action-btn ath-action-btn-danger" @click="openDeleteModal(item)" type="button">
                           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="1.5" aria-hidden="true">
                             <path d="M3 6h18" />
@@ -532,6 +532,92 @@
         </div>
       </div>
 
+      <!-- ===== RETURN MODAL (Modal xác nhận độc giả đã trả sách tại quầy) ===== -->
+      <div v-if="showReturnModal" class="ath-modal-overlay" @click.self="closeReturnModal">
+        <div class="ath-modal-content" role="dialog" aria-modal="true" aria-labelledby="return-modal-title">
+          <div class="ath-modal-inner">
+            <div class="modal-head">
+              <h3 id="return-modal-title" class="modal-title" style="color: var(--status-available, #17633b);">
+                Xác Nhận Độc Giả Trả Sách
+              </h3>
+              <button type="button" class="modal-close" :disabled="processingReturn" @click="closeReturnModal" aria-label="Đóng">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                  aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div class="modal-body" v-if="selectedReturnItem">
+              <p class="modal-sub">
+                Xác nhận độc giả <strong>{{ readerName(selectedReturnItem.MaDocGia) }}</strong>
+                (<span class="font-mono-code">{{ selectedReturnItem.MaDocGia }}</span>) đã hoàn trả cuốn sách
+                <strong>{{ bookName(selectedReturnItem.MaSach) }}</strong>.
+              </p>
+              <div class="payos-admin-summary">
+                <div><strong>Mã sách:</strong> <span class="font-mono-code">{{ selectedReturnItem.MaSach }}</span></div>
+                <div><strong>Ngày mượn:</strong> <span class="font-mono-code">{{ formatDateOnly(selectedReturnItem.NgayMuon) }}</span></div>
+                <div>
+                  <strong>Hạn trả:</strong>
+                  <span class="font-mono-code" :class="isLate(selectedReturnItem) ? 'text-danger fw-bold' : ''">
+                    {{ formatDateOnly(selectedReturnItem.NgayHenTra) }}
+                  </span>
+                </div>
+                <div v-if="isLate(selectedReturnItem)" class="text-danger fw-semibold mt-1">
+                  Cảnh báo: Phiếu đã quá hạn trả! Hệ thống sẽ tự động cộng +1 lần vi phạm cho độc giả (đủ 3 lần sẽ chuyển vào Danh sách đen) và hoàn lại +1 quyển vào kho.
+                </div>
+                <div v-else class="text-success fw-semibold mt-1">
+                  Trả đúng hạn: Hệ thống sẽ cập nhật trạng thái Đã trả và tự động cộng lại +1 quyển vào kho sách.
+                </div>
+              </div>
+              <div class="modal-footer-actions mt-3">
+                <button class="ath-btn-outline" type="button" :disabled="processingReturn" @click="closeReturnModal">Hủy</button>
+                <button class="ath-action-btn ath-action-btn-success px-3 py-2" type="button" :disabled="processingReturn" @click="confirmReturn">
+                  {{ processingReturn ? "Đang xác nhận..." : "Xác nhận Đã trả" }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== DELETE BORROW MODAL (Modal xác nhận xóa phiếu lưu trữ) ===== -->
+      <div v-if="showDeleteModal" class="ath-modal-overlay" @click.self="closeDeleteModal">
+        <div class="ath-modal-content" role="dialog" aria-modal="true" aria-labelledby="delete-borrow-title">
+          <div class="ath-modal-inner">
+            <div class="modal-head">
+              <h3 id="delete-borrow-title" class="modal-title" style="color: var(--status-out);">
+                Xác Nhận Xóa Phiếu Lưu Trữ
+              </h3>
+              <button type="button" class="modal-close" :disabled="processingDelete" @click="closeDeleteModal" aria-label="Đóng">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                  aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div class="modal-body" v-if="selectedDeleteItem">
+              <p class="modal-sub">
+                Bạn có chắc chắn muốn xóa phiếu lưu trữ của độc giả
+                <strong>{{ readerName(selectedDeleteItem.MaDocGia) }}</strong> cho cuốn
+                <strong>{{ bookName(selectedDeleteItem.MaSach) }}</strong>?
+              </p>
+              <div class="payos-admin-summary">
+                <div><strong>Mã phiếu:</strong> <span class="font-mono-code">{{ selectedDeleteItem._id }}</span></div>
+                <div class="text-danger fw-semibold mt-1">
+                  Lưu ý: Thao tác này sẽ xóa vĩnh viễn bản ghi phiếu lưu trữ và không thể hoàn tác.
+                </div>
+              </div>
+              <div class="modal-footer-actions mt-3">
+                <button class="ath-btn-outline" type="button" :disabled="processingDelete" @click="closeDeleteModal">Hủy</button>
+                <button class="ath-btn-danger" type="button" :disabled="processingDelete" @click="confirmDelete">
+                  {{ processingDelete ? "Đang xóa..." : "Xác nhận Xóa" }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <ToastNotification ref="toast" />
     </div>
   </div>
@@ -574,6 +660,13 @@ export default {
       selectedPayosTx: null,
       rejectPayosReason: "Chưa ghi nhận được giao dịch chuyển khoản tương ứng trên hệ thống ngân hàng / PayOS.",
       processingPayos: false,
+      // Trạng thái Modal xác nhận trả sách & xóa phiếu lưu trữ
+      showReturnModal: false,
+      selectedReturnItem: null,
+      processingReturn: false,
+      showDeleteModal: false,
+      selectedDeleteItem: null,
+      processingDelete: false,
       revealObserver: null,
     };
   },
@@ -822,14 +915,35 @@ export default {
       try { const res = await theoDoiService.tuChoi(this.selectedRejectItem._id, finalReason); this.showRejectModal = false; this.$refs.toast.show(res.message || "Đã từ chối yêu cầu."); this.fetchData(); }
       catch { this.$refs.toast.show("Lỗi khi từ chối yêu cầu.", "error"); }
     },
+    /** Mở Modal xác nhận độc giả đã trả sách tại quầy */
+    openReturnModal(item) {
+      this.selectedReturnItem = item;
+      this.showReturnModal = true;
+    },
+    /** Đóng Modal xác nhận trả sách */
+    closeReturnModal() {
+      if (this.processingReturn) return;
+      this.showReturnModal = false;
+      this.selectedReturnItem = null;
+    },
     /**
      * Xác nhận độc giả trả sách tại quầy (`PUT /api/theodoimuonsach/:id/tra-sach`):
      * Chuyển `DangMuon` -> `DaTra`, hoàn lại tồn kho `SoQuyen + 1` và kiểm tra vi phạm trễ hạn.
      */
-    async handleReturn(item) {
-      if (!confirm(`Xác nhận độc giả đã trả cuốn sách '${this.bookName(item.MaSach)}'?`)) return;
-      try { const res = await theoDoiService.xacNhanTra(item._id); this.$refs.toast.show(res.message || "Đã xác nhận trả sách và hoàn lại kho."); this.fetchData(); }
-      catch (err) { this.$refs.toast.show(err.response?.data?.message || "Không thể xác nhận trả sách.", "error"); }
+    async confirmReturn() {
+      if (!this.selectedReturnItem || this.processingReturn) return;
+      this.processingReturn = true;
+      try {
+        const res = await theoDoiService.xacNhanTra(this.selectedReturnItem._id);
+        this.showReturnModal = false;
+        this.selectedReturnItem = null;
+        this.$refs.toast.show(res.message || "Đã xác nhận trả sách và hoàn lại kho.");
+        this.fetchData();
+      } catch (err) {
+        this.$refs.toast.show(err.response?.data?.message || "Không thể xác nhận trả sách.", "error");
+      } finally {
+        this.processingReturn = false;
+      }
     },
     /** Mở Modal lập biên bản báo mất sách */
     openLossModal(item) { this.selectedLossItem = item; this.lossReason = "Độc giả làm mất sách vật lý"; this.showLossModal = true; },
@@ -842,11 +956,32 @@ export default {
       try { const res = await theoDoiService.baoMat(this.selectedLossItem._id, this.lossReason); this.showLossModal = false; this.$refs.toast.show(res.message || "Đã ghi nhận mất sách."); this.fetchData(); }
       catch (err) { this.$refs.toast.show(err.response?.data?.message || "Lỗi khi báo mất sách.", "error"); }
     },
+    /** Mở Modal xác nhận xóa bản ghi phiếu lưu trữ */
+    openDeleteModal(item) {
+      this.selectedDeleteItem = item;
+      this.showDeleteModal = true;
+    },
+    /** Đóng Modal xác nhận xóa phiếu lưu trữ */
+    closeDeleteModal() {
+      if (this.processingDelete) return;
+      this.showDeleteModal = false;
+      this.selectedDeleteItem = null;
+    },
     /** Xóa bản ghi phiếu lưu trữ đã hoàn tất/hủy (`DELETE /api/theodoimuonsach/:id`) */
-    async handleDelete(item) {
-      if (!confirm("Bạn có chắc chắn muốn xóa phiếu lưu trữ này?")) return;
-      try { await theoDoiService.delete(item._id); this.$refs.toast.show("Đã xóa phiếu lưu trữ."); this.fetchData(); }
-      catch { this.$refs.toast.show("Không thể xóa phiếu.", "error"); }
+    async confirmDelete() {
+      if (!this.selectedDeleteItem || this.processingDelete) return;
+      this.processingDelete = true;
+      try {
+        await theoDoiService.delete(this.selectedDeleteItem._id);
+        this.showDeleteModal = false;
+        this.selectedDeleteItem = null;
+        this.$refs.toast.show("Đã xóa phiếu lưu trữ.");
+        this.fetchData();
+      } catch {
+        this.$refs.toast.show("Không thể xóa phiếu.", "error");
+      } finally {
+        this.processingDelete = false;
+      }
     }
   }
 };
