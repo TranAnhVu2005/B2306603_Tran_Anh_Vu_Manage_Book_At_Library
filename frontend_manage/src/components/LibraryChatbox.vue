@@ -113,6 +113,7 @@
                 <h3 v-if="block.type === 'heading'" class="chat-block-heading">
                   <template v-for="(seg, sIdx) in block.segments" :key="sIdx">
                     <strong v-if="seg.bold">{{ seg.text }}</strong>
+                    <em v-else-if="seg.italic">{{ seg.text }}</em>
                     <code v-else-if="seg.code" class="chat-inline-code">{{ seg.text }}</code>
                     <span v-else>{{ seg.text }}</span>
                   </template>
@@ -122,6 +123,7 @@
                   <span>
                     <template v-for="(seg, sIdx) in block.segments" :key="sIdx">
                       <strong v-if="seg.bold">{{ seg.text }}</strong>
+                      <em v-else-if="seg.italic">{{ seg.text }}</em>
                       <code v-else-if="seg.code" class="chat-inline-code">{{ seg.text }}</code>
                       <span v-else>{{ seg.text }}</span>
                     </template>
@@ -130,6 +132,7 @@
                 <p v-else class="chat-block-paragraph">
                   <template v-for="(seg, sIdx) in block.segments" :key="sIdx">
                     <strong v-if="seg.bold">{{ seg.text }}</strong>
+                    <em v-else-if="seg.italic">{{ seg.text }}</em>
                     <code v-else-if="seg.code" class="chat-inline-code">{{ seg.text }}</code>
                     <span v-else>{{ seg.text }}</span>
                   </template>
@@ -344,25 +347,27 @@ export default {
      */
     parseInlineSegments(line) {
       const segments = [];
-      const regex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+      const regex = /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`)/g;
       let lastIndex = 0;
       let match;
       while ((match = regex.exec(line)) !== null) {
         if (match.index > lastIndex) {
-          segments.push({ text: line.slice(lastIndex, match.index), bold: false, code: false });
+          segments.push({ text: line.slice(lastIndex, match.index), bold: false, italic: false, code: false });
         }
         const token = match[0];
         if (token.startsWith("**") && token.endsWith("**")) {
-          segments.push({ text: token.slice(2, -2), bold: true, code: false });
+          segments.push({ text: token.slice(2, -2), bold: true, italic: false, code: false });
+        } else if (token.startsWith("*") && token.endsWith("*")) {
+          segments.push({ text: token.slice(1, -1), bold: false, italic: true, code: false });
         } else if (token.startsWith("`") && token.endsWith("`")) {
-          segments.push({ text: token.slice(1, -1), bold: false, code: true });
+          segments.push({ text: token.slice(1, -1), bold: false, italic: false, code: true });
         }
         lastIndex = regex.lastIndex;
       }
       if (lastIndex < line.length) {
-        segments.push({ text: line.slice(lastIndex), bold: false, code: false });
+        segments.push({ text: line.slice(lastIndex), bold: false, italic: false, code: false });
       }
-      return segments.length ? segments : [{ text: line, bold: false, code: false }];
+      return segments.length ? segments : [{ text: line, bold: false, italic: false, code: false }];
     },
     /**
      * Phân tách văn bản trả lời nhiều dòng thành các khối tiêu đề (`heading`), danh sách (`bullet`) và đoạn văn (`paragraph`).
@@ -481,6 +486,7 @@ export default {
 }
 
 .neo-chat-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -578,12 +584,15 @@ export default {
 }
 
 .neo-chat-chips {
+  flex-shrink: 0;
   display: flex;
+  align-items: center;
   gap: 6px;
-  padding: 8px 12px;
+  padding: 9px 12px 10px;
   background: #f5f2e3;
   border-bottom: 2px solid #111111;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: thin;
 }
 
@@ -614,6 +623,7 @@ export default {
 
 .neo-chat-messages {
   flex: 1 1 auto;
+  min-height: 0;
   padding: 12px;
   overflow-y: auto;
   display: flex;
@@ -812,6 +822,7 @@ export default {
 }
 
 .neo-chat-input-bar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
