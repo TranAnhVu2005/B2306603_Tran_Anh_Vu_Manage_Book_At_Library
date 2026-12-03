@@ -141,7 +141,7 @@ app.use((req, res, next) => {
  */
 app.use((error, req, res, next) => {
     const statusCode = error.statusCode || error.status || 500;
-    const message = statusCode >= 500 && process.env.NODE_ENV === "production"
+    const message = statusCode >= 500 && statusCode !== 503 && process.env.NODE_ENV === "production"
         ? "Lỗi máy chủ nội bộ."
         : error.message || "Lỗi máy chủ nội bộ (Internal Server Error)";
 

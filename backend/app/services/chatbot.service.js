@@ -37,31 +37,47 @@ function normalizeText(value) {
 const DEFAULT_GEMINI_URL =
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
 
+/** Danh sách 2 model Gemini phản hồi nhanh dùng làm phương án dự phòng (fallback) khi model chính quá tải hoặc gián đoạn. */
+const FALLBACK_GEMINI_URLS = [
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent",
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent",
+];
+
 /**
- * Kiểm tra và xác thực endpoint Gemini API trước khi gửi request.
- * Bắt buộc giao thức HTTPS và hostname nằm trong danh sách tin cậy của Google.
+ * Kiểm tra và xác thực danh sách endpoint Gemini API (chính + 2 fallback) trước khi gửi request.
+ * Bắt buộc giao thức HTTPS và hostname nằm trong danh sách tin cậy của Google để chống SSRF.
  */
-function getValidatedGeminiEndpoint() {
+function getValidatedGeminiEndpoints() {
     const apiKey = process.env.GEMINI_API_KEY?.trim() || config.gemini?.apiKey;
-    const rawUrl =
+    const primaryUrl =
         process.env.GEMINI_API_URL?.trim() ||
         config.gemini?.apiUrl ||
         DEFAULT_GEMINI_URL;
 
-    if (!apiKey || !rawUrl) return null;
+    if (!apiKey) return [];
 
-    try {
-        const parsed = new URL(rawUrl);
-        const host = parsed.hostname.toLowerCase();
-        const isAllowedHost =
-            ALLOWED_GEMINI_HOSTS.has(host) || host.endsWith("-aiplatform.googleapis.com");
-        if (parsed.protocol !== "https:" || !isAllowedHost) {
-            return null;
+    const candidates = [primaryUrl, ...FALLBACK_GEMINI_URLS].filter(Boolean);
+    const seen = new Set();
+    const endpoints = [];
+
+    for (const rawUrl of candidates) {
+        try {
+            const parsed = new URL(rawUrl);
+            const host = parsed.hostname.toLowerCase();
+            const isAllowedHost =
+                ALLOWED_GEMINI_HOSTS.has(host) || host.endsWith("-aiplatform.googleapis.com");
+            const normalized = parsed.toString();
+            if (parsed.protocol !== "https:" || !isAllowedHost || seen.has(normalized)) {
+                continue;
+            }
+            seen.add(normalized);
+            endpoints.push({ apiKey, apiUrl: normalized });
+        } catch {
+            // Bỏ qua URL không hợp lệ
         }
-        return { apiKey, apiUrl: parsed.toString() };
-    } catch {
-        return null;
     }
+
+    return endpoints;
 }
 
 class ChatbotService {
@@ -339,13 +355,13 @@ ${sessionText}
     }
 
     /**
-     * Gửi payload tới Google Gemini API với timeout 30 giây.
+     * Gửi payload tới Google Gemini API với cơ chế fallback qua 2 model phản hồi nhanh khi gặp quá tải/lỗi.
      * Chuẩn hóa mảng `contents` để luôn bắt đầu bằng lượt "user" và gộp các lượt cùng role liên tiếp.
      * Lọc bỏ các phần `part.thought` (reasoning nội bộ của model) để chỉ lấy câu trả lời cuối.
      */
     async callGeminiApi(systemInstruction, history, message) {
-        const endpoint = getValidatedGeminiEndpoint();
-        if (!endpoint) return null;
+        const endpoints = getValidatedGeminiEndpoints();
+        if (!endpoints.length) return null;
 
         // Gemini yêu cầu lượt đầu tiên trong contents phải có role "user" và luân phiên user/model.
         const rawTurns = [];
@@ -385,30 +401,40 @@ ${sessionText}
             },
         };
 
-        const response = await fetch(endpoint.apiUrl, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "x-goog-api-key": endpoint.apiKey,
-            },
-            body: JSON.stringify(payload),
-            signal: AbortSignal.timeout(30_000),
-        });
+        for (const endpoint of endpoints) {
+            try {
+                const response = await fetch(endpoint.apiUrl, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "x-goog-api-key": endpoint.apiKey,
+                    },
+                    body: JSON.stringify(payload),
+                    signal: AbortSignal.timeout(20_000),
+                });
 
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            const errMsg = data?.error?.message || `HTTP ${response.status}`;
-            console.warn(`[Chatbot] Gemini endpoint thất bại (${response.status}): ${errMsg}`);
-            return null;
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    const errMsg = data?.error?.message || `HTTP ${response.status}`;
+                    console.warn(`[Chatbot] Gemini endpoint (${endpoint.apiUrl}) thất bại (${response.status}): ${errMsg}`);
+                    continue;
+                }
+
+                const candidateText = data?.candidates?.[0]?.content?.parts
+                    ?.filter((part) => !part.thought)
+                    ?.map((part) => part.text || "")
+                    .join("")
+                    .trim();
+
+                if (candidateText) {
+                    return candidateText;
+                }
+            } catch (err) {
+                console.warn(`[Chatbot] Lỗi kết nối Gemini (${endpoint.apiUrl}): ${err.message}`);
+            }
         }
 
-        const candidateText = data?.candidates?.[0]?.content?.parts
-            ?.filter((part) => !part.thought)
-            ?.map((part) => part.text || "")
-            .join("")
-            .trim();
-
-        return candidateText || null;
+        return null;
     }
 
     /**
