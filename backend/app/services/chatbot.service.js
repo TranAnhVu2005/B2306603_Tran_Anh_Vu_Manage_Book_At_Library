@@ -37,14 +37,17 @@ function normalizeText(value) {
 const DEFAULT_GEMINI_URL =
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
 
-/** Danh sách 2 model Gemini phản hồi nhanh dùng làm phương án dự phòng (fallback) khi model chính quá tải hoặc gián đoạn. */
+/** Danh sách 5 model Gemini phản hồi nhanh dùng làm phương án dự phòng (fallback) khi model chính quá tải hoặc gián đoạn. */
 const FALLBACK_GEMINI_URLS = [
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent",
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent",
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.7-flash:generateContent",
 ];
 
 /**
- * Kiểm tra và xác thực danh sách endpoint Gemini API (chính + 2 fallback) trước khi gửi request.
+ * Kiểm tra và xác thực danh sách endpoint Gemini API (chính + fallback) trước khi gửi request.
  * Bắt buộc giao thức HTTPS và hostname nằm trong danh sách tin cậy của Google để chống SSRF.
  */
 function getValidatedGeminiEndpoints() {
@@ -402,6 +405,7 @@ ${sessionText}
         };
 
         for (const endpoint of endpoints) {
+            const modelName = endpoint.apiUrl.match(/models\/([^:]+)/)?.[1] || endpoint.apiUrl;
             try {
                 const response = await fetch(endpoint.apiUrl, {
                     method: "POST",
@@ -410,13 +414,13 @@ ${sessionText}
                         "x-goog-api-key": endpoint.apiKey,
                     },
                     body: JSON.stringify(payload),
-                    signal: AbortSignal.timeout(20_000),
+                    signal: AbortSignal.timeout(12_000),
                 });
 
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) {
                     const errMsg = data?.error?.message || `HTTP ${response.status}`;
-                    console.warn(`[Chatbot] Gemini endpoint (${endpoint.apiUrl}) thất bại (${response.status}): ${errMsg}`);
+                    console.warn(`[Chatbot] Gemini model (${modelName}) thất bại (${response.status}): ${errMsg}`);
                     continue;
                 }
 
@@ -430,7 +434,7 @@ ${sessionText}
                     return candidateText;
                 }
             } catch (err) {
-                console.warn(`[Chatbot] Lỗi kết nối Gemini (${endpoint.apiUrl}): ${err.message}`);
+                console.warn(`[Chatbot] Lỗi kết nối Gemini (${modelName}): ${err.message}`);
             }
         }
 
