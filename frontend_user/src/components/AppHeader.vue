@@ -16,8 +16,8 @@
         <div class="text-truncate pe-2">
           <span class="fw-bold text-uppercase banner-text-shadow banner-title d-inline-flex align-items-center">
             <i class="fas fa-university me-2.5 banner-mark"></i>
-            <span class="d-none d-sm-inline">Library Book Management System</span>
-            <span class="d-inline d-sm-none">Library</span>
+            <span class="d-none d-sm-inline">Library Book Management System DEMO</span>
+            <span class="d-inline d-sm-none">Library DEMO</span>
           </span>
         </div>
       </div>
